@@ -125,3 +125,11 @@ CPython 3.10 through 3.13 are checked here. The 3.6-3.9 and 3.14 rules have synt
 semantic tests but are **not checked against an interpreter**. They need matching
 interpreter gates before any verified support claim. No upstream GPL implementation,
 test harness, fixture pattern or expected output is used to implement these APIs.
+
+## Header dialect identification
+
+`xxbyte_python_dialect_from_header(data, size)` reads at most four bytes and
+returns CPYTHON, PYTHON1, PYPY or UNKNOWN. It includes Python 1.0-1.2 magics
+that predate CR/LF headers and known PyPy magics. It does not parse marshal,
+validate the remaining header or promise decompiler support. Existing header
+parsing and release-table acceptance remain unchanged.

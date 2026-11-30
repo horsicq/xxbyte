@@ -537,6 +537,18 @@ typedef struct xxbyte_python_pyc_header {
  */
 XXBYTE_API xxbyte_status xxbyte_python_parse_pyc_header(const uint8_t *data, size_t size, xxbyte_python_pyc_header *header);
 
+/* Header-only dialect identification, including unsupported Python 1.x and
+ * known PyPy magics. Reads at most four bytes, does not parse marshal or
+ * validate the rest of a header. NULL, short or unrecognized data is UNKNOWN.
+ * CPYTHON identifies a recognized release, not source-backend support. */
+typedef enum xxbyte_python_dialect {
+    XXBYTE_PYTHON_DIALECT_UNKNOWN = 0,
+    XXBYTE_PYTHON_DIALECT_CPYTHON,
+    XXBYTE_PYTHON_DIALECT_PYTHON1,
+    XXBYTE_PYTHON_DIALECT_PYPY
+} xxbyte_python_dialect;
+XXBYTE_API xxbyte_python_dialect xxbyte_python_dialect_from_header(const uint8_t *data, size_t size);
+
 /*
  * Locates co_code of the marshalled code object at data[0] (for a .pyc, at
  * header_size) using the code-object layout of the release of mode:
