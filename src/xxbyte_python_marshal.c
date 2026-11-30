@@ -1,4 +1,5 @@
-/* Copyright (c) 2026 hors<horsicq@gmail.com> */
+/* Copyright (c) 2026 hors<horsicq@gmail.com>
+ * SPDX-License-Identifier: MIT */
 
 #include "xxbyte_python_marshal.h"
 
@@ -41,6 +42,7 @@ typedef struct pym_reader {
     int py2;
     int flag_ref;
     unsigned depth;
+    const xxbyte_python_reader_limits *limits;
 } pym_reader;
 
 static void pym_layout_of(uint32_t mode, uint32_t magic, pym_layout *l)
@@ -94,6 +96,8 @@ static xxbyte_status pym_new(pym_reader *r, uint8_t kind, uint8_t type, size_t o
     pym_tree *t = r->t;
     pym_node *n;
 
+    if (r->limits && t->node_count >= r->limits->max_nodes) return XXBYTE_STATUS_LIMIT_REACHED;
+
     if (t->node_count >= 0xFFFFFFF0u) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
@@ -114,6 +118,8 @@ static xxbyte_status pym_kids(pym_reader *r, size_t count, uint32_t *first)
 {
     pym_tree *t = r->t;
 
+    if (r->limits && (t->kid_count > r->limits->max_children || count > r->limits->max_children - t->kid_count)) return XXBYTE_STATUS_LIMIT_REACHED;
+
     if (t->kid_count + count >= 0xFFFFFFF0u) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
@@ -131,6 +137,7 @@ static xxbyte_status pym_kids(pym_reader *r, size_t count, uint32_t *first)
 
 static xxbyte_status pym_ref_add(pym_reader *r, uint32_t node, uint32_t *slot)
 {
+    if (r->limits && r->ref_count >= r->limits->max_references) return XXBYTE_STATUS_LIMIT_REACHED;
     if (r->ref_count >= 0x7FFFFFFEu) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
@@ -184,7 +191,7 @@ static xxbyte_status pym_field(pym_reader *r, int32_t *value)
 
 /* A 32-bit size in 0..INT32_MAX of count items of at least unit bytes
  * each, which must fit in the rest of the input. */
-static xxbyte_status pym_count(pym_reader *r, uint32_t unit, uint32_t *count)
+static xxbyte_status pym_count(pym_reader *r, uint32_t unit, uint32_t limit, uint32_t *count)
 {
     int32_t n;
     xxbyte_status status = pym_i32(r, &n);
@@ -195,6 +202,7 @@ static xxbyte_status pym_count(pym_reader *r, uint32_t unit, uint32_t *count)
     if (n < 0) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
+    if (limit && (uint32_t)n > limit) return XXBYTE_STATUS_LIMIT_REACHED;
     status = pym_need(r, (uint64_t)(uint32_t)n * unit);
     if (status != XXBYTE_STATUS_OK) {
         return status;
@@ -234,6 +242,10 @@ static xxbyte_status pym_items(pym_reader *r, uint32_t first, uint32_t count)
 /* A string-like payload of n bytes at the read position. */
 static xxbyte_status pym_payload(pym_reader *r, uint8_t kind, uint8_t type, size_t start, uint32_t n, uint8_t flags, uint32_t *out)
 {
+    if(r->limits) {
+        uint32_t cap=kind==PYM_STR?r->limits->max_text_bytes:kind==PYM_BYTES?r->limits->max_byte_string_bytes:0;
+        if(cap && n>cap)return XXBYTE_STATUS_LIMIT_REACHED;
+    }
     xxbyte_status status = pym_need(r, n);
 
     if (status != XXBYTE_STATUS_OK) {
@@ -250,6 +262,14 @@ static xxbyte_status pym_payload(pym_reader *r, uint8_t kind, uint8_t type, size
         int single = memchr(p, '\'', n) != NULL;
         if (single && memchr(p, '"', n) == NULL) {
             flags = (uint8_t)(flags | PYM_FLAG_DQUOTE);
+        }
+        if (kind == PYM_STR) {
+            uint32_t i;
+            for (i = 0; i < n && p[i] < 128u; ++i) {
+            }
+            if (i == n) {
+                flags = (uint8_t)(flags | PYM_FLAG_ASCII);
+            }
         }
     }
     r->t->nodes[*out].data = (uint32_t)r->pos;
@@ -345,6 +365,7 @@ static xxbyte_status pym_code_object(pym_reader *r, size_t start, int flag, uint
     if (t->code_count >= 0xFFFFFFF0u) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
+    if (r->limits && t->code_count >= r->limits->max_codes) return XXBYTE_STATUS_LIMIT_REACHED;
     if (!pym_grow((void **)&t->codes, &t->code_capacity, t->code_count + 1, sizeof(pym_code))) {
         return XXBYTE_STATUS_OUT_OF_MEMORY;
     }
@@ -398,6 +419,7 @@ static xxbyte_status pym_dict(pym_reader *r, size_t start, int flag, uint32_t *o
         if (t->nodes[value].kind == PYM_NULL) {
             break;
         }
+        if (r->limits && (r->stack_count > r->limits->max_children || r->limits->max_children-r->stack_count < 2)) return XXBYTE_STATUS_LIMIT_REACHED;
         if (!pym_grow((void **)&r->stack, &r->stack_capacity, r->stack_count + 2, sizeof(uint32_t))) {
             return XXBYTE_STATUS_OUT_OF_MEMORY;
         }
@@ -422,6 +444,7 @@ static xxbyte_status pym_dict(pym_reader *r, size_t start, int flag, uint32_t *o
 /* Tuple, list, set, frozenset (count already read) and slice (count 3). */
 static xxbyte_status pym_sequence(pym_reader *r, uint8_t kind, uint8_t type, size_t start, uint32_t count, int flag, uint32_t *out)
 {
+    if(r->limits && r->limits->max_container_items && count>r->limits->max_container_items)return XXBYTE_STATUS_LIMIT_REACHED;
     uint32_t index;
     uint32_t first = 0;
     uint32_t slot = 0;
@@ -523,9 +546,11 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
                 return status;
             }
             if (n == INT32_MIN) {
+                if(r->limits && r->limits->max_long_digits)return XXBYTE_STATUS_LIMIT_REACHED;
                 return XXBYTE_STATUS_INVALID_INSTRUCTION;
             }
             digits = (uint32_t)(n < 0 ? -n : n);
+            if (r->limits && r->limits->max_long_digits && digits > r->limits->max_long_digits) return XXBYTE_STATUS_LIMIT_REACHED;
             status = pym_payload(r, PYM_LONG, (uint8_t)type, start, digits * 2u, (uint8_t)(n < 0 ? PYM_FLAG_NEG : 0u), &index);
             if (status == XXBYTE_STATUS_OK) {
                 t->nodes[index].size = digits;
@@ -587,7 +612,7 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
             break;
         case 's':
         case 't':
-            status = pym_count(r, 1, &n32);
+            status = pym_count(r, 1, r->limits ? (type=='s'?r->limits->max_byte_string_bytes:r->limits->max_text_bytes) : 0, &n32);
             if (status != XXBYTE_STATUS_OK) {
                 return status;
             }
@@ -620,7 +645,7 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
             *out = r->refs[n];
             return XXBYTE_STATUS_OK;
         case 'u':
-            status = pym_count(r, 1, &n32);
+            status = pym_count(r, 1, r->limits ? r->limits->max_text_bytes : 0, &n32);
             if (status == XXBYTE_STATUS_OK) {
                 status = pym_payload(r, PYM_STR, (uint8_t)type, start, n32, r->py2 ? PYM_FLAG_PY2_UNICODE : 0, &index);
             }
@@ -630,7 +655,7 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
             if (r->py2) {
                 return XXBYTE_STATUS_INVALID_INSTRUCTION;
             }
-            status = pym_count(r, 1, &n32);
+            status = pym_count(r, 1, r->limits ? r->limits->max_text_bytes : 0, &n32);
             if (status == XXBYTE_STATUS_OK) {
                 status = pym_payload(r, PYM_STR, (uint8_t)type, start, n32, PYM_FLAG_LATIN1, &index);
             }
@@ -661,7 +686,7 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
         case '[':
         case '<':
         case '>':
-            status = pym_count(r, 1, &n32);
+            status = pym_count(r, 1, r->limits ? r->limits->max_container_items : 0, &n32);
             if (status == XXBYTE_STATUS_OK) {
                 uint8_t kind = type == '(' ? PYM_TUPLE : type == '[' ? PYM_LIST : type == '<' ? PYM_SET : PYM_FROZENSET;
                 status = pym_sequence(r, kind, (uint8_t)type, start, n32, flag, out);
@@ -705,13 +730,27 @@ static xxbyte_status pym_object_body(pym_reader *r, uint32_t *out, int allow_nul
 static xxbyte_status pym_object(pym_reader *r, uint32_t *out, int allow_null)
 {
     xxbyte_status status;
+    size_t start = r->pos;
 
+    if (r->limits && r->depth >= r->limits->max_depth) return XXBYTE_STATUS_LIMIT_REACHED;
     if (r->depth >= XXBYTE_PYTHON_MAX_MARSHAL_DEPTH) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
     ++r->depth;
     status = pym_object_body(r, out, allow_null);
     --r->depth;
+    if (status == XXBYTE_STATUS_OK && r->t->nodes[*out].end == 0) {
+        /* References retain their target's first span. A container already
+         * has a node while being read, so only its own opening type may
+         * complete its span (not a back-reference inside itself). */
+        pym_node *node = &r->t->nodes[*out];
+        uint8_t type = r->t->data[start] & 0x7Fu;
+        if (type != 'r' && type != 'R' && (*out < PYM_SINGLETONS || node->offset == start)) {
+            node->offset = (uint32_t)start;
+            node->end = (uint32_t)r->pos;
+            node->type = type;
+        }
+    }
     return status;
 }
 
@@ -793,7 +832,8 @@ void xxbyte_pym_free(pym_tree *tree)
     memset(tree, 0, sizeof(*tree));
 }
 
-xxbyte_status xxbyte_pym_parse(pym_tree *tree, uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset)
+xxbyte_status xxbyte_pym_parse_bounded(pym_tree *tree, uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset,
+    const xxbyte_python_reader_limits *limits)
 {
     pym_reader r;
     xxbyte_status status;
@@ -809,6 +849,7 @@ xxbyte_status xxbyte_pym_parse(pym_tree *tree, uint32_t mode, uint32_t magic, co
     tree->magic = magic;
     memset(&r, 0, sizeof(r));
     r.t = tree;
+    r.limits = limits;
     r.pos = offset;
     r.py2 = mode < PY_MODE(3, 0);
     r.flag_ref = mode >= PY_MODE(3, 4);
@@ -832,6 +873,11 @@ xxbyte_status xxbyte_pym_parse(pym_tree *tree, uint32_t mode, uint32_t magic, co
         xxbyte_pym_free(tree);
     }
     return status;
+}
+
+xxbyte_status xxbyte_pym_parse(pym_tree *tree, uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset)
+{
+    return xxbyte_pym_parse_bounded(tree,mode,magic,data,size,offset,NULL);
 }
 
 uint32_t xxbyte_pym_length(const pym_tree *tree, uint32_t node)

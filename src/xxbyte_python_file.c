@@ -1,4 +1,5 @@
-/* Copyright (c) 2026 hors<horsicq@gmail.com> */
+/* Copyright (c) 2026 hors<horsicq@gmail.com>
+ * SPDX-License-Identifier: MIT */
 
 #include "xxbyte_python_marshal.h"
 
@@ -1124,7 +1125,8 @@ static const pym_code *file_code(const xxbyte_python_file *file, size_t index)
     return &file->tree.codes[file->tree.walk[index].code];
 }
 
-static xxbyte_status file_open(uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset, int need_code, xxbyte_python_file **file)
+static xxbyte_status file_open(uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset, int need_code,
+    const xxbyte_python_reader_limits *limits, xxbyte_python_file **file)
 {
     xxbyte_python_file *f;
     xxbyte_status status;
@@ -1133,7 +1135,7 @@ static xxbyte_status file_open(uint32_t mode, uint32_t magic, const uint8_t *dat
     if (f == NULL) {
         return XXBYTE_STATUS_OUT_OF_MEMORY;
     }
-    status = xxbyte_pym_parse(&f->tree, mode, magic, data, size, offset);
+    status = xxbyte_pym_parse_bounded(&f->tree, mode, magic, data, size, offset, limits);
     if (status == XXBYTE_STATUS_OK && need_code && f->tree.nodes[f->tree.root].kind != PYM_CODE) {
         status = XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
@@ -1146,7 +1148,8 @@ static xxbyte_status file_open(uint32_t mode, uint32_t magic, const uint8_t *dat
     return XXBYTE_STATUS_OK;
 }
 
-xxbyte_status xxbyte_python_open_pyc(uint32_t mode, const uint8_t *data, size_t size, xxbyte_python_file **file)
+xxbyte_status xxbyte_python_open_pyc_bounded(uint32_t mode, const uint8_t *data, size_t size,
+    const xxbyte_python_reader_limits *limits, xxbyte_python_file **file)
 {
     xxbyte_python_pyc_header header;
     xxbyte_status status;
@@ -1157,6 +1160,8 @@ xxbyte_status xxbyte_python_open_pyc(uint32_t mode, const uint8_t *data, size_t 
         return XXBYTE_STATUS_INVALID_ARGUMENT;
     }
     *file = NULL;
+    if (limits && (limits->max_nodes < 6 || !limits->max_children || !limits->max_codes || !limits->max_references ||
+                   !limits->max_depth || limits->max_depth > XXBYTE_PYTHON_MAX_MARSHAL_DEPTH)) return XXBYTE_STATUS_INVALID_ARGUMENT;
     status = xxbyte_python_parse_pyc_header(data, size, &header);
     if (mode == XXBYTE_MODE_AUTO) {
         if (status != XXBYTE_STATUS_OK) {
@@ -1179,7 +1184,12 @@ xxbyte_status xxbyte_python_open_pyc(uint32_t mode, const uint8_t *data, size_t 
             }
         }
     }
-    return file_open(mode, magic, data, size, header_size, 1, file);
+    return file_open(mode, magic, data, size, header_size, 1, limits, file);
+}
+
+xxbyte_status xxbyte_python_open_pyc(uint32_t mode, const uint8_t *data, size_t size, xxbyte_python_file **file)
+{
+    return xxbyte_python_open_pyc_bounded(mode,data,size,NULL,file);
 }
 
 xxbyte_status xxbyte_python_open_marshal(uint16_t magic, const uint8_t *data, size_t size, size_t offset, xxbyte_python_file **file)
@@ -1196,7 +1206,7 @@ xxbyte_status xxbyte_python_open_marshal(uint16_t magic, const uint8_t *data, si
     if (offset > size) {
         return XXBYTE_STATUS_TRUNCATED;
     }
-    return file_open(mode, magic, data, size, offset, 0, file);
+    return file_open(mode, magic, data, size, offset, 0, NULL, file);
 }
 
 void xxbyte_python_close(xxbyte_python_file *file)
@@ -1257,22 +1267,14 @@ static uint32_t kinds_count(const pym_tree *t, const pym_code *c, uint32_t mask)
     return count;
 }
 
-xxbyte_status xxbyte_python_get_code(const xxbyte_python_file *file, size_t index, xxbyte_python_code_object *object)
+static void code_metadata(const xxbyte_python_file *file, const pym_code *c, xxbyte_python_code_object *object)
 {
-    const pym_code *c = file_code(file, index);
     const pym_tree *t;
 
-    if (object == NULL) {
-        return XXBYTE_STATUS_INVALID_ARGUMENT;
-    }
     memset(object, 0, sizeof(*object));
-    if (c == NULL) {
-        return XXBYTE_STATUS_INVALID_ARGUMENT;
-    }
     t = &file->tree;
     object->offset = t->nodes[c->node].offset;
-    object->parent = t->walk[index].parent;
-    object->depth = t->walk[index].depth;
+    object->parent = XXBYTE_PYTHON_NO_PARENT;
     object->code_offset = t->nodes[c->code].data;
     object->code_size = t->nodes[c->code].size;
     object->argcount = c->argcount;
@@ -1306,6 +1308,21 @@ xxbyte_status xxbyte_python_get_code(const xxbyte_python_file *file, size_t inde
         object->cell_count = xxbyte_pym_length(t, c->cellvars);
         object->free_count = xxbyte_pym_length(t, c->freevars);
     }
+}
+
+xxbyte_status xxbyte_python_get_code(const xxbyte_python_file *file, size_t index, xxbyte_python_code_object *object)
+{
+    const pym_code *c = file_code(file, index);
+    if (object == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    memset(object, 0, sizeof(*object));
+    if (c == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    code_metadata(file, c, object);
+    object->parent = file->tree.walk[index].parent;
+    object->depth = file->tree.walk[index].depth;
     return XXBYTE_STATUS_OK;
 }
 
@@ -1828,6 +1845,322 @@ xxbyte_status xxbyte_python_list_file(uint32_t mode, const uint8_t *data, size_t
         status = XXBYTE_STATUS_OUT_OF_MEMORY;
     }
     xxbyte_python_close(file);
+    return status;
+}
+
+/* ------------------------------------------------------------------ */
+/* Allocation-free typed graph access. */
+
+static const pym_node *object_node(const xxbyte_python_file *file, xxbyte_python_object object)
+{
+    if (file == NULL || object == 0 || (size_t)object > file->tree.node_count) {
+        return NULL;
+    }
+    return &file->tree.nodes[object - 1u];
+}
+
+static int object_float(const uint8_t *p, size_t size, double *value)
+{
+    uint64_t bits;
+    int negative = 0;
+    if (pyr_parse_float(p, size, value)) {
+        return 1;
+    }
+    if (size != 0 && (p[0] == '-' || p[0] == '+')) {
+        negative = p[0] == '-';
+        ++p;
+        --size;
+    }
+    if (size == 3 && (p[0] == 'i' || p[0] == 'I') && (p[1] == 'n' || p[1] == 'N') && (p[2] == 'f' || p[2] == 'F')) {
+        bits = 0x7ff0000000000000ull;
+    } else if (size == 3 && (p[0] == 'n' || p[0] == 'N') && (p[1] == 'a' || p[1] == 'A') && (p[2] == 'n' || p[2] == 'N')) {
+        bits = 0x7ff8000000000000ull;
+    } else {
+        return 0;
+    }
+    if (negative) {
+        bits |= 0x8000000000000000ull;
+    }
+    memcpy(value, &bits, sizeof(bits));
+    return 1;
+}
+
+xxbyte_python_validation_status xxbyte_python_validate_file_extent(const xxbyte_python_file *file, int require_end,
+    xxbyte_python_validation_diagnostic *diagnostic)
+{
+    xxbyte_python_validation_status status = require_end && file->tree.end != file->tree.size ? XXBYTE_PYTHON_TRAILING_DATA : XXBYTE_PYTHON_VALID;
+    if (diagnostic != NULL) {
+        diagnostic->status = status;
+        diagnostic->field = XXBYTE_PYTHON_CODE_BYTES;
+        diagnostic->offset = file->tree.end;
+        diagnostic->message = status == XXBYTE_PYTHON_VALID ? "valid" : "trailing bytes after marshal root";
+    }
+    return status;
+}
+
+xxbyte_status xxbyte_python_root_object(const xxbyte_python_file *file, xxbyte_python_object *object)
+{
+    if (object == NULL || file == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *object = file->tree.root + 1u;
+    return XXBYTE_STATUS_OK;
+}
+
+size_t xxbyte_python_object_count(const xxbyte_python_file *file)
+{
+    return file != NULL ? file->tree.node_count : 0;
+}
+
+xxbyte_status xxbyte_python_object_info(const xxbyte_python_file *file, xxbyte_python_object object, xxbyte_python_object_desc *desc)
+{
+    const pym_node *n = object_node(file, object);
+    const pym_tree *t;
+    uint32_t i;
+
+    if (desc == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    memset(desc, 0, sizeof(*desc));
+    if (n == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    t = &file->tree;
+    desc->kind = (xxbyte_python_object_kind)n->kind;
+    desc->count = n->size;
+    if (n->end > n->offset) {
+        desc->span.offset = n->offset;
+        desc->span.size = n->end - n->offset;
+        desc->marshal_type = t->data[n->offset];
+    }
+    if ((desc->marshal_type & 0x80u) != 0) {
+        desc->flags |= XXBYTE_PYTHON_OBJECT_REF;
+    }
+    if ((n->flags & PYM_FLAG_NEG) != 0) {
+        desc->flags |= XXBYTE_PYTHON_OBJECT_NEGATIVE;
+    }
+    if ((n->flags & PYM_FLAG_LATIN1) != 0) {
+        desc->flags |= XXBYTE_PYTHON_OBJECT_LATIN1;
+    }
+    if (n->type == 't' || n->type == 'A' || n->type == 'Z') {
+        desc->flags |= XXBYTE_PYTHON_OBJECT_INTERNED;
+    }
+    if (n->kind == PYM_STR || n->kind == PYM_BYTES || n->kind == PYM_FLOAT_TEXT || n->kind == PYM_COMPLEX_TEXT || n->kind == PYM_LONG) {
+        desc->payload.offset = n->data;
+        desc->payload.size = n->kind == PYM_LONG ? n->size * 2u : n->size;
+    }
+    if ((n->flags & PYM_FLAG_ASCII) != 0) {
+        desc->flags |= XXBYTE_PYTHON_OBJECT_ASCII;
+    }
+    if (n->kind == PYM_INT) {
+        desc->int64_value = n->v.i;
+        desc->flags |= XXBYTE_PYTHON_OBJECT_HAS_INT64;
+    } else if (n->kind == PYM_LONG && n->size <= 5u) {
+        uint64_t magnitude = 0;
+        int valid = 1;
+        for (i = n->size; i != 0; --i) {
+            uint32_t digit = xxbyte_u16le(t->data + n->data + (i - 1u) * 2u);
+            if (digit >= 32768u || magnitude > (UINT64_MAX >> 15)) {
+                valid = 0;
+                break;
+            }
+            magnitude = (magnitude << 15) | digit;
+        }
+        if (valid && magnitude <= (uint64_t)INT64_MAX + ((n->flags & PYM_FLAG_NEG) != 0)) {
+            desc->int64_value = (n->flags & PYM_FLAG_NEG) == 0 ? (int64_t)magnitude :
+                                magnitude == (uint64_t)INT64_MAX + 1u ? INT64_MIN : -(int64_t)magnitude;
+            desc->flags |= XXBYTE_PYTHON_OBJECT_HAS_INT64;
+        }
+    }
+    if (n->kind == PYM_FLOAT || n->kind == PYM_COMPLEX) {
+        desc->real = n->v.d[0];
+        desc->imag = n->v.d[1];
+        /* Read the original bits, avoiding any NaN canonicalisation. */
+        desc->real_bits = xxbyte_u64le(t->data + n->offset + 1u);
+        if (n->kind == PYM_COMPLEX) {
+            desc->imag_bits = xxbyte_u64le(t->data + n->offset + 9u);
+        }
+        desc->flags |= XXBYTE_PYTHON_OBJECT_HAS_FLOAT;
+    } else if (n->kind == PYM_FLOAT_TEXT || n->kind == PYM_COMPLEX_TEXT) {
+        if (object_float(t->data + n->data, n->size, &desc->real) &&
+            (n->kind != PYM_COMPLEX_TEXT || object_float(t->data + n->first, n->extra, &desc->imag))) {
+            memcpy(&desc->real_bits, &desc->real, sizeof(desc->real_bits));
+            memcpy(&desc->imag_bits, &desc->imag, sizeof(desc->imag_bits));
+            desc->flags |= XXBYTE_PYTHON_OBJECT_HAS_FLOAT;
+        }
+    }
+    return XXBYTE_STATUS_OK;
+}
+
+xxbyte_status xxbyte_python_object_child(const xxbyte_python_file *file, xxbyte_python_object object, uint32_t index, xxbyte_python_object *child)
+{
+    const pym_node *n = object_node(file, object);
+    if (child == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *child = 0;
+    if (n == NULL || index >= n->size ||
+        (n->kind != PYM_TUPLE && n->kind != PYM_LIST && n->kind != PYM_SET && n->kind != PYM_FROZENSET && n->kind != PYM_SLICE)) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *child = file->tree.kids[n->first + index] + 1u;
+    return XXBYTE_STATUS_OK;
+}
+
+xxbyte_status xxbyte_python_dict_entry(const xxbyte_python_file *file, xxbyte_python_object object, uint32_t index,
+                                      xxbyte_python_object *key, xxbyte_python_object *value)
+{
+    const pym_node *n = object_node(file, object);
+    if (key == NULL || value == NULL || key == value) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *key = *value = 0;
+    if (n == NULL || n->kind != PYM_DICT || index >= n->size) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *key = file->tree.kids[n->first + index * 2u] + 1u;
+    *value = file->tree.kids[n->first + index * 2u + 1u] + 1u;
+    return XXBYTE_STATUS_OK;
+}
+
+xxbyte_status xxbyte_python_string_bytes(const xxbyte_python_file *file, xxbyte_python_object object, size_t offset, size_t size, const uint8_t **bytes)
+{
+    const pym_node *n = object_node(file, object);
+    if (bytes == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *bytes = NULL;
+    if (n == NULL || (n->kind != PYM_STR && n->kind != PYM_BYTES) || offset > n->size || size > n->size - offset) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *bytes = file->tree.data + n->data + offset;
+    return XXBYTE_STATUS_OK;
+}
+
+xxbyte_status xxbyte_python_long_digits(const xxbyte_python_file *file, xxbyte_python_object object, size_t first,
+                                       uint16_t *digits, size_t capacity, size_t *count, int *negative)
+{
+    const pym_node *n = object_node(file, object);
+    size_t i;
+    if (count == NULL || negative == NULL || (digits == NULL && capacity != 0)) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *count = 0;
+    *negative = 0;
+    if (n == NULL || n->kind != PYM_LONG || first > n->size) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *count = n->size;
+    *negative = (n->flags & PYM_FLAG_NEG) != 0;
+    for (i = 0; i < capacity && i < n->size - first; ++i) {
+        uint16_t digit = xxbyte_u16le(file->tree.data + n->data + (first + i) * 2u);
+        if (digit >= 32768u) {
+            return XXBYTE_STATUS_INVALID_INSTRUCTION;
+        }
+        digits[i] = digit;
+    }
+    return XXBYTE_STATUS_OK;
+}
+
+size_t xxbyte_python_parsed_code_count(const xxbyte_python_file *file)
+{
+    return file != NULL ? file->tree.code_count : 0;
+}
+
+xxbyte_status xxbyte_python_parsed_code(const xxbyte_python_file *file, size_t index, xxbyte_python_object *object)
+{
+    if (object == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *object = 0;
+    if (file == NULL || index >= file->tree.code_count) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *object = file->tree.codes[index].node + 1u;
+    return XXBYTE_STATUS_OK;
+}
+
+static xxbyte_python_object node_handle(uint32_t node)
+{
+    return node == PYM_NONE_INDEX ? 0 : node + 1u;
+}
+
+xxbyte_status xxbyte_python_object_code_view(const xxbyte_python_file *file, xxbyte_python_object object, xxbyte_python_code_view *view)
+{
+    const pym_node *n = object_node(file, object);
+    const pym_code *c;
+    const pym_tree *t;
+    if (view == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    memset(view, 0, sizeof(*view));
+    if (n == NULL || n->kind != PYM_CODE) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    t = &file->tree;
+    c = &t->codes[n->first];
+    view->object = object;
+    view->mode = t->mode;
+    code_metadata(file, c, &view->metadata);
+    view->members[XXBYTE_PYTHON_CODE_BYTES] = node_handle(c->code);
+    view->members[XXBYTE_PYTHON_CODE_CONSTS] = node_handle(c->consts);
+    view->members[XXBYTE_PYTHON_CODE_NAMES] = node_handle(c->names);
+    view->members[XXBYTE_PYTHON_CODE_VARNAMES] = c->kinds == PYM_NONE_INDEX ? node_handle(c->varnames) : 0;
+    view->members[XXBYTE_PYTHON_CODE_CELLVARS] = node_handle(c->cellvars);
+    view->members[XXBYTE_PYTHON_CODE_FREEVARS] = node_handle(c->freevars);
+    view->members[XXBYTE_PYTHON_CODE_LOCALSPLUS_NAMES] = c->kinds != PYM_NONE_INDEX ? node_handle(c->varnames) : 0;
+    view->members[XXBYTE_PYTHON_CODE_LOCALSPLUS_KINDS] = node_handle(c->kinds);
+    view->members[XXBYTE_PYTHON_CODE_FILENAME] = node_handle(c->filename);
+    view->members[XXBYTE_PYTHON_CODE_NAME] = node_handle(c->name);
+    view->members[XXBYTE_PYTHON_CODE_QUALNAME] = node_handle(c->qualname);
+    view->members[XXBYTE_PYTHON_CODE_LINE_TABLE] = node_handle(c->linetable);
+    view->members[XXBYTE_PYTHON_CODE_EXCEPTION_TABLE] = node_handle(c->exceptiontable);
+    view->code = t->data + view->metadata.code_offset;
+    if (c->linetable != PYM_NONE_INDEX && t->nodes[c->linetable].kind == PYM_BYTES) {
+        view->line_table = t->data + t->nodes[c->linetable].data;
+        view->line_table_size = t->nodes[c->linetable].size;
+    }
+    if (c->exceptiontable != PYM_NONE_INDEX && t->nodes[c->exceptiontable].kind == PYM_BYTES) {
+        view->exception_table = t->data + t->nodes[c->exceptiontable].data;
+        view->exception_table_size = t->nodes[c->exceptiontable].size;
+    }
+    return XXBYTE_STATUS_OK;
+}
+
+xxbyte_status xxbyte_python_get_code_view(const xxbyte_python_file *file, size_t index, xxbyte_python_code_view *view)
+{
+    const pym_code *c = file_code(file, index);
+    xxbyte_status status;
+    if (view == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    memset(view, 0, sizeof(*view));
+    if (c == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    status = xxbyte_python_object_code_view(file, c->node + 1u, view);
+    if (status == XXBYTE_STATUS_OK) {
+        view->metadata.parent = file->tree.walk[index].parent;
+        view->metadata.depth = file->tree.walk[index].depth;
+    }
+    return status;
+}
+
+xxbyte_status xxbyte_python_code_member(const xxbyte_python_file *file, size_t index, xxbyte_python_code_field field, xxbyte_python_object *object)
+{
+    xxbyte_python_code_view view;
+    xxbyte_status status;
+    if (object == NULL) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    *object = 0;
+    if ((unsigned)field >= XXBYTE_PYTHON_CODE_FIELD_COUNT) {
+        return XXBYTE_STATUS_INVALID_ARGUMENT;
+    }
+    status = xxbyte_python_get_code_view(file, index, &view);
+    if (status == XXBYTE_STATUS_OK) {
+        *object = view.members[field];
+    }
     return status;
 }
 

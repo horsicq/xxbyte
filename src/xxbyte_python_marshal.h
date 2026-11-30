@@ -47,6 +47,7 @@ enum pym_kind {
 #define PYM_FLAG_PY2_UNICODE 0x04u /* PYM_STR: a Python 2 unicode object */
 #define PYM_FLAG_INT64 0x08u       /* PYM_INT: read from TYPE_INT64 */
 #define PYM_FLAG_DQUOTE 0x10u      /* PYM_STR, PYM_BYTES: repr uses " (has ' and no ") */
+#define PYM_FLAG_ASCII 0x20u       /* PYM_STR: cached ASCII property */
 
 typedef struct pym_node {
     uint8_t kind;
@@ -54,6 +55,7 @@ typedef struct pym_node {
     uint8_t type; /* marshal type code without FLAG_REF */
     uint8_t reserved;
     uint32_t offset; /* of the type byte */
+    uint32_t end; /* just past first encoding; 0 for an absent singleton */
     uint32_t data;
     uint32_t size;
     uint32_t first;
@@ -121,6 +123,8 @@ typedef struct pym_tree {
 /* Parses the marshal stream at data[offset] with the reader of mode and
  * the code-object layout of magic. On failure the tree is released. */
 xxbyte_status xxbyte_pym_parse(pym_tree *tree, uint32_t mode, uint32_t magic, const uint8_t *data, size_t size, size_t offset);
+xxbyte_status xxbyte_pym_parse_bounded(pym_tree *tree, uint32_t mode, uint32_t magic, const uint8_t *data, size_t size,
+    size_t offset, const xxbyte_python_reader_limits *limits);
 void xxbyte_pym_free(pym_tree *tree);
 
 /* Item i of a tuple or list node (Python negative indexing once), or
@@ -140,6 +144,9 @@ xxbyte_status xxbyte_python_list_file(uint32_t mode, const uint8_t *data, size_t
 
 /* Nonzero when the code point is printable for the repr of Python 3.minor. */
 int xxbyte_python_printable(uint32_t cp, uint32_t minor);
+
+xxbyte_python_validation_status xxbyte_python_validate_file_extent(const xxbyte_python_file *file, int require_end,
+    xxbyte_python_validation_diagnostic *diagnostic);
 
 #endif
 

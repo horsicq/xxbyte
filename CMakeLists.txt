@@ -311,6 +311,36 @@ if(XXBYTE_BUILD_TESTS AND _xxbyte_has_tests
             add_test(NAME xxbyte_${_name} COMMAND xxbyte_test_${_name})
         endif()
     endforeach()
+    if(_xxbyte_enable_PYTHON)
+        # The family source glob above includes python_stack, positions and
+        # validate. These test targets exercise their public interfaces.
+        add_executable(xxbyte_python_foundations_driver tests/python_foundations_driver.c)
+        target_compile_features(xxbyte_python_foundations_driver PRIVATE c_std_11)
+        target_link_libraries(xxbyte_python_foundations_driver PRIVATE xxbyte::xxbyte)
+        add_executable(xxbyte_test_python_foundations tests/test_python_foundations.c)
+        target_compile_features(xxbyte_test_python_foundations PRIVATE c_std_11)
+        target_link_libraries(xxbyte_test_python_foundations PRIVATE xxbyte::xxbyte)
+        add_test(NAME xxbyte_python_foundations_unit COMMAND xxbyte_test_python_foundations)
+        set(XXBYTE_PYTHON_INTERPRETERS "" CACHE STRING
+            "Compile-only Python oracle interpreters (semicolon-separated executables)")
+        set(XXBYTE_PYTHON_FIXTURES "${CMAKE_CURRENT_SOURCE_DIR}/../xxdecompiler/tests/python/fixtures/compiled" CACHE PATH
+            "Own compiled fixtures for Python foundations tests")
+        set(_xxbyte_python_number 0)
+        set(_xxbyte_python_interpreters "${XXBYTE_PYTHON_INTERPRETERS}")
+        if(NOT _xxbyte_python_interpreters)
+            set(_xxbyte_python_interpreters "${XXDECOMPILER_PYTHON_INTERPRETERS}")
+        endif()
+        foreach(_interpreter IN LISTS _xxbyte_python_interpreters)
+            math(EXPR _xxbyte_python_number "${_xxbyte_python_number} + 1")
+            add_test(NAME xxbyte_python_foundations_${_xxbyte_python_number}
+                COMMAND "${_interpreter}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_python_foundations.py"
+                    --driver $<TARGET_FILE:xxbyte_python_foundations_driver>
+                    --fixtures "${XXBYTE_PYTHON_FIXTURES}"
+                    --output "${CMAKE_CURRENT_BINARY_DIR}/python-foundations-${_xxbyte_python_number}.json")
+            set_tests_properties(xxbyte_python_foundations_${_xxbyte_python_number} PROPERTIES
+                TIMEOUT 1800 LABELS "python;compile-only;stdlib")
+        endforeach()
+    endif()
 endif()
 
 # Local-only Radare2 bytecode corpus. Published source trees omit

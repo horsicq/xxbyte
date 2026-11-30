@@ -6,7 +6,7 @@
 
 static const char *const status_names[] = {
     "ok",        "invalid argument",   "end of input", "truncated input", "invalid instruction", "unsupported family", "unsupported mode", "out of memory",
-    "I/O error", "unsupported format",
+    "I/O error", "unsupported format", "resource limit reached",
 };
 
 static const char *const family_names[XXBYTE_FAMILY_COUNT] = {

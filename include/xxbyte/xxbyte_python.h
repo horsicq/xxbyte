@@ -1,4 +1,5 @@
-/* Copyright (c) 2026 hors<horsicq@gmail.com> */
+/* Copyright (c) 2026 hors<horsicq@gmail.com>
+ * SPDX-License-Identifier: MIT */
 
 #ifndef XXBYTE_XXBYTE_PYTHON_H
 #define XXBYTE_XXBYTE_PYTHON_H
@@ -625,6 +626,17 @@ typedef struct xxbyte_python_file xxbyte_python_file;
  * it borrows data, which must outlive it.
  */
 XXBYTE_API xxbyte_status xxbyte_python_open_pyc(uint32_t mode, const uint8_t *data, size_t size, xxbyte_python_file **file);
+/* Optional absolute parser budgets, enforced before growing storage. These
+ * bound unique nodes, total child slots, parsed code objects, references and
+ * nesting; capacities grow geometrically to at most twice their budgets.
+ * Every limit must be nonzero. Depth may not exceed MAX_MARSHAL_DEPTH.
+ * Existing opens retain their lenient policy. */
+typedef struct xxbyte_python_reader_limits {
+    uint32_t max_nodes, max_children, max_codes, max_references, max_depth;
+    uint32_t max_container_items, max_text_bytes, max_byte_string_bytes, max_long_digits; /* 0: input-relative bound */
+} xxbyte_python_reader_limits;
+XXBYTE_API xxbyte_status xxbyte_python_open_pyc_bounded(uint32_t mode, const uint8_t *data, size_t size,
+    const xxbyte_python_reader_limits *limits, xxbyte_python_file **file);
 
 /*
  * Parses the marshal stream at data[offset] with the reader of the
@@ -705,6 +717,235 @@ typedef struct xxbyte_python_exception_entry {
  * is dropped, as dis drops it. */
 XXBYTE_API xxbyte_status xxbyte_python_exception_entries(const xxbyte_python_file *file, size_t index, xxbyte_python_exception_entry *entries, size_t capacity,
                                                          size_t *count);
+
+/*
+ * Typed marshal graph. Handles are 1-based and 0 is invalid. Handles, views
+ * and borrowed pointers are valid until close; the input buffer must stay
+ * unchanged and alive. These accessors never allocate and never use selection.
+ * Singleton handles share their first occurrence's span (empty if absent).
+ * References return the original node's handle and span, including cycles.
+ */
+typedef uint32_t xxbyte_python_object;
+
+typedef enum xxbyte_python_object_kind {
+    XXBYTE_PYTHON_OBJECT_NULL = 0,
+    XXBYTE_PYTHON_OBJECT_NONE,
+    XXBYTE_PYTHON_OBJECT_TRUE,
+    XXBYTE_PYTHON_OBJECT_FALSE,
+    XXBYTE_PYTHON_OBJECT_ELLIPSIS,
+    XXBYTE_PYTHON_OBJECT_STOPITER,
+    XXBYTE_PYTHON_OBJECT_INT,
+    XXBYTE_PYTHON_OBJECT_LONG,
+    XXBYTE_PYTHON_OBJECT_FLOAT,
+    XXBYTE_PYTHON_OBJECT_FLOAT_TEXT,
+    XXBYTE_PYTHON_OBJECT_COMPLEX,
+    XXBYTE_PYTHON_OBJECT_COMPLEX_TEXT,
+    XXBYTE_PYTHON_OBJECT_BYTES,
+    XXBYTE_PYTHON_OBJECT_STR,
+    XXBYTE_PYTHON_OBJECT_TUPLE,
+    XXBYTE_PYTHON_OBJECT_LIST,
+    XXBYTE_PYTHON_OBJECT_DICT,
+    XXBYTE_PYTHON_OBJECT_SET,
+    XXBYTE_PYTHON_OBJECT_FROZENSET,
+    XXBYTE_PYTHON_OBJECT_CODE,
+    XXBYTE_PYTHON_OBJECT_SLICE
+} xxbyte_python_object_kind;
+
+#define XXBYTE_PYTHON_OBJECT_NEGATIVE 0x01u
+#define XXBYTE_PYTHON_OBJECT_LATIN1 0x02u
+#define XXBYTE_PYTHON_OBJECT_INTERNED 0x04u
+#define XXBYTE_PYTHON_OBJECT_ASCII 0x08u
+#define XXBYTE_PYTHON_OBJECT_HAS_INT64 0x10u
+#define XXBYTE_PYTHON_OBJECT_HAS_FLOAT 0x20u
+#define XXBYTE_PYTHON_OBJECT_REF 0x40u
+
+typedef struct xxbyte_python_span {
+    uint32_t offset; /* absolute in the original input */
+    uint32_t size;
+} xxbyte_python_span;
+
+typedef struct xxbyte_python_object_desc {
+    xxbyte_python_object_kind kind;
+    uint32_t flags;
+    uint32_t count; /* elements, dict pairs, long digits or string bytes */
+    uint8_t marshal_type; /* original type byte, including FLAG_REF */
+    xxbyte_python_span span; /* complete first encoding, excluding later refs */
+    xxbyte_python_span payload; /* string bytes, long digits or float text */
+    int64_t int64_value; /* only when HAS_INT64 */
+    double real;
+    double imag;
+    uint64_t real_bits; /* IEEE-754; binary marshal preserves NaN payloads */
+    uint64_t imag_bits;
+} xxbyte_python_object_desc;
+
+XXBYTE_API xxbyte_status xxbyte_python_root_object(const xxbyte_python_file *file, xxbyte_python_object *object);
+XXBYTE_API size_t xxbyte_python_object_count(const xxbyte_python_file *file);
+XXBYTE_API xxbyte_status xxbyte_python_object_info(const xxbyte_python_file *file, xxbyte_python_object object, xxbyte_python_object_desc *desc);
+/* Sequence/set/slice child, in stream order; use dict_entry for dictionaries. */
+XXBYTE_API xxbyte_status xxbyte_python_object_child(const xxbyte_python_file *file, xxbyte_python_object object, uint32_t index,
+                                                   xxbyte_python_object *child);
+XXBYTE_API xxbyte_status xxbyte_python_dict_entry(const xxbyte_python_file *file, xxbyte_python_object object, uint32_t index,
+                                                 xxbyte_python_object *key, xxbyte_python_object *value);
+/* Returns a borrowed, bounds-checked subspan of str/bytes. No terminator added. */
+XXBYTE_API xxbyte_status xxbyte_python_string_bytes(const xxbyte_python_file *file, xxbyte_python_object object, size_t offset, size_t size,
+                                                   const uint8_t **bytes);
+/* Copies at most capacity little-endian base-2**15 digits from first; count is
+ * the total digit count. NULL digits is valid only with capacity 0. */
+XXBYTE_API xxbyte_status xxbyte_python_long_digits(const xxbyte_python_file *file, xxbyte_python_object object, size_t first,
+                                                  uint16_t *digits, size_t capacity, size_t *count, int *negative);
+
+typedef enum xxbyte_python_code_field {
+    XXBYTE_PYTHON_CODE_BYTES = 0,
+    XXBYTE_PYTHON_CODE_CONSTS,
+    XXBYTE_PYTHON_CODE_NAMES,
+    XXBYTE_PYTHON_CODE_VARNAMES, /* absent from 3.11 */
+    XXBYTE_PYTHON_CODE_CELLVARS,
+    XXBYTE_PYTHON_CODE_FREEVARS,
+    XXBYTE_PYTHON_CODE_LOCALSPLUS_NAMES, /* absent before 3.11 */
+    XXBYTE_PYTHON_CODE_LOCALSPLUS_KINDS,
+    XXBYTE_PYTHON_CODE_FILENAME,
+    XXBYTE_PYTHON_CODE_NAME,
+    XXBYTE_PYTHON_CODE_QUALNAME,
+    XXBYTE_PYTHON_CODE_LINE_TABLE,
+    XXBYTE_PYTHON_CODE_EXCEPTION_TABLE,
+    XXBYTE_PYTHON_CODE_FIELD_COUNT
+} xxbyte_python_code_field;
+
+typedef struct xxbyte_python_code_view {
+    xxbyte_python_object object;
+    uint32_t mode;
+    xxbyte_python_code_object metadata;
+    xxbyte_python_object members[XXBYTE_PYTHON_CODE_FIELD_COUNT]; /* 0 if absent */
+    const uint8_t *code;
+    const uint8_t *line_table;
+    size_t line_table_size;
+    const uint8_t *exception_table;
+    size_t exception_table_size;
+} xxbyte_python_code_view;
+
+/* Walk-index access. Absent members succeed with handle 0. */
+XXBYTE_API xxbyte_status xxbyte_python_code_member(const xxbyte_python_file *file, size_t code_index, xxbyte_python_code_field field,
+                                                  xxbyte_python_object *object);
+XXBYTE_API xxbyte_status xxbyte_python_get_code_view(const xxbyte_python_file *file, size_t code_index, xxbyte_python_code_view *view);
+/* Identity access also reaches code objects inside containers outside dis's
+ * walk. metadata.parent is NO_PARENT and depth is 0 in this form. */
+XXBYTE_API xxbyte_status xxbyte_python_object_code_view(const xxbyte_python_file *file, xxbyte_python_object object, xxbyte_python_code_view *view);
+/* Every parsed code object once, in marshal completion order, including ones
+ * inside container constants; unlike code_count, independent of dis's walk. */
+XXBYTE_API size_t xxbyte_python_parsed_code_count(const xxbyte_python_file *file);
+XXBYTE_API xxbyte_status xxbyte_python_parsed_code(const xxbyte_python_file *file, size_t index, xxbyte_python_object *object);
+
+typedef enum xxbyte_python_permutation {
+    XXBYTE_PYTHON_PERM_NONE = 0,
+    XXBYTE_PYTHON_PERM_COPY,
+    XXBYTE_PYTHON_PERM_SWAP,
+    XXBYTE_PYTHON_PERM_ROTATE,
+    XXBYTE_PYTHON_PERM_DUP
+} xxbyte_python_permutation;
+
+typedef struct xxbyte_python_stack_info {
+    int64_t net;
+    uint64_t minimum_depth; /* deepest slot read, including peeks */
+    xxbyte_python_permutation permutation;
+    uint32_t width; /* COPY/SWAP depth, ROT width, or number duplicated */
+} xxbyte_python_stack_info;
+
+/* CPython 3.6-3.14 base opcodes only. jump is 0 (fall through) or 1
+ * (taken). Effects follow dis.stack_effect, including PRECALL's accounting;
+ * NULL/call protocol interpretation belongs to the decompiler. Unsupported
+ * adaptive/instrumented opcodes fail. Zero COPY/SWAP depths and counts whose
+ * mathematical net effect overflows a C int fail, even where old dis wraps.
+ * Legacy finally effects use the compiler's worst-case exception-stack
+ * accounting; their dynamic unwinding belongs to the decompiler. */
+XXBYTE_API xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction *instruction, int jump,
+                                                   xxbyte_python_stack_info *info);
+/* For permutations, maps an output slot to its input slot, top numbered 0.
+ * Slots below the affected window map to themselves (shifted for copies).
+ * This compact representation supports arbitrary widths without allocation. */
+XXBYTE_API xxbyte_status xxbyte_python_stack_source(const xxbyte_python_stack_info *info, uint64_t output_slot, uint64_t *input_slot);
+
+typedef struct xxbyte_python_position {
+    uint32_t start; /* byte offset inclusive */
+    uint32_t end;   /* byte offset exclusive */
+    int32_t line;   /* -1 means absent, including artificial instructions */
+    int32_t end_line;
+    int32_t column;
+    int32_t end_column;
+} xxbyte_python_position;
+
+/* One entry per encoded nonempty range, in address order, no allocation or
+ * repeated scans. Count is total, possibly greater than capacity; NULL entries
+ * allowed with capacity 0. Legacy ranges have no columns/end line. 3.11+
+ * entries expand over 2-byte units to co_positions(); adjacent entries may
+ * have equal lines but different columns. Invalid/truncated encodings fail,
+ * including under/over-coverage on 3.10+. *count is 0 on failure; output must
+ * be ignored on failure. Views must originate from an accessor above. */
+XXBYTE_API xxbyte_status xxbyte_python_positions(const xxbyte_python_file *file, size_t code_index,
+                                                xxbyte_python_position *entries, size_t capacity, size_t *count);
+XXBYTE_API xxbyte_status xxbyte_python_view_positions(const xxbyte_python_code_view *view,
+                                                     xxbyte_python_position *entries, size_t capacity, size_t *count);
+
+/* Opt-in structural validation for the decompiler. It does not perform stack
+ * dataflow or prove source representability. It never changes lenient opens.
+ * Each category has a separate status; diagnostic.message is static storage,
+ * field names the offending code member, offset is a byte offset in co_code
+ * (in exception_table/line_table for their encoding errors). */
+typedef enum xxbyte_python_validation_status {
+    XXBYTE_PYTHON_VALID = 0,
+    XXBYTE_PYTHON_INVALID_ARGUMENT,
+    XXBYTE_PYTHON_INVALID_VERSION,
+    XXBYTE_PYTHON_INVALID_FIELD_TYPE,
+    XXBYTE_PYTHON_INVALID_NAME_TYPE,
+    XXBYTE_PYTHON_INVALID_COUNTS,
+    XXBYTE_PYTHON_INVALID_LOCALSPLUS,
+    XXBYTE_PYTHON_INVALID_FLAGS,
+    XXBYTE_PYTHON_LIMIT,
+    XXBYTE_PYTHON_NO_MEMORY,
+    XXBYTE_PYTHON_INVALID_CODE_SIZE,
+    XXBYTE_PYTHON_INVALID_OPCODE,
+    XXBYTE_PYTHON_RUNTIME_OPCODE,
+    XXBYTE_PYTHON_INVALID_CACHE,
+    XXBYTE_PYTHON_INVALID_OPERAND,
+    XXBYTE_PYTHON_INVALID_CONST_INDEX,
+    XXBYTE_PYTHON_INVALID_NAME_INDEX,
+    XXBYTE_PYTHON_INVALID_LOCAL_INDEX,
+    XXBYTE_PYTHON_INVALID_FREE_INDEX,
+    XXBYTE_PYTHON_INVALID_JUMP,
+    XXBYTE_PYTHON_TRUNCATED_EXCEPTION,
+    XXBYTE_PYTHON_INVALID_EXCEPTION_ENCODING,
+    XXBYTE_PYTHON_INVALID_EXCEPTION_RANGE,
+    XXBYTE_PYTHON_INVALID_EXCEPTION_BOUNDARY,
+    XXBYTE_PYTHON_INVALID_EXCEPTION_DEPTH,
+    XXBYTE_PYTHON_INVALID_POSITIONS,
+    XXBYTE_PYTHON_TRAILING_DATA,
+    XXBYTE_PYTHON_TRUNCATED_WALK
+} xxbyte_python_validation_status;
+
+typedef struct xxbyte_python_validation_diagnostic {
+    xxbyte_python_validation_status status;
+    xxbyte_python_code_field field;
+    uint32_t offset;
+    const char *message;
+} xxbyte_python_validation_diagnostic;
+
+typedef struct xxbyte_python_validation_limits {
+    uint32_t max_code_bytes;
+    uint32_t max_table_items;
+    uint32_t max_stack;
+    uint32_t max_instructions;
+} xxbyte_python_validation_limits;
+
+/* NULL limits uses 16 MiB code, 1M table entries/stack, 8M instructions.
+ * Non-NULL limits must have every field nonzero. One boundary byte per
+ * code unit plus one sentinel is allocated and freed inside validation. */
+XXBYTE_API xxbyte_python_validation_status xxbyte_python_validate_code(const xxbyte_python_file *file, size_t code_index,
+    const xxbyte_python_validation_limits *limits, xxbyte_python_validation_diagnostic *diagnostic);
+XXBYTE_API xxbyte_python_validation_status xxbyte_python_validate_object_code(const xxbyte_python_file *file, xxbyte_python_object object,
+    const xxbyte_python_validation_limits *limits, xxbyte_python_validation_diagnostic *diagnostic);
+/* Separate file-level policy: reject trailing data when require_end != 0,
+ * reject a truncated legacy walk. Embedded marshal callers may allow tails. */
+XXBYTE_API xxbyte_python_validation_status xxbyte_python_validate_file(const xxbyte_python_file *file, int require_end,
+    xxbyte_python_validation_diagnostic *diagnostic);
 
 /*
  * Text helpers. Each writes a NUL-terminated string of at most

@@ -79,8 +79,9 @@ typedef enum xxbyte_status {
     XXBYTE_STATUS_UNSUPPORTED_MODE,    /* mode is not valid for the family */
     XXBYTE_STATUS_OUT_OF_MEMORY,
     XXBYTE_STATUS_IO_ERROR,          /* an xxfclib device read failed */
-    XXBYTE_STATUS_UNSUPPORTED_FORMAT /* a known container variant that xxbyte
+    XXBYTE_STATUS_UNSUPPORTED_FORMAT, /* a known container variant that xxbyte
                                         cannot read (e.g. LZMA-compressed) */
+    XXBYTE_STATUS_LIMIT_REACHED       /* explicit reader resource budget */
 } xxbyte_status;
 
 /* Operand kinds. */
