@@ -309,30 +309,6 @@ xxbyte_status xxbyte_switch_entry(const xxbyte_instruction *instruction, uint32_
     return ops->switch_entry(instruction, index, key, target);
 }
 
-xxbyte_operand *xxbyte_add_operand(xxbyte_instruction *instruction, xxbyte_operand_type type, uint32_t size, int64_t value)
-{
-    xxbyte_operand *operand;
-
-    if (instruction->operand_count >= XXBYTE_MAX_OPERANDS) {
-        return NULL;
-    }
-    operand = &instruction->operands[instruction->operand_count++];
-    memset(operand, 0, sizeof(*operand));
-    operand->type = (uint8_t)type;
-    operand->size = size;
-    operand->value = value;
-    return operand;
-}
-
-xxbyte_operand *xxbyte_add_index(xxbyte_instruction *instruction, xxbyte_index_kind kind, uint32_t size, int64_t value)
-{
-    xxbyte_operand *operand = xxbyte_add_operand(instruction, XXBYTE_OPERAND_INDEX, size, value);
-    if (operand != NULL) {
-        operand->kind = (uint8_t)kind;
-    }
-    return operand;
-}
-
 int xxbyte_fmt_str(xxbyte_fmt *fmt, const char *text)
 {
     return xx_buf_append_str(fmt->out, text) ? 1 : 0;

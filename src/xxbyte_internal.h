@@ -151,43 +151,7 @@ const xxbyte_family_ops *xxbyte_get_ops(xxbyte_family family);
  */
 xxbyte_status xxbyte_inflate(const uint8_t *in, size_t in_size, int zlib, uint8_t *out, size_t out_capacity, size_t *out_size, size_t *in_used);
 
-/* Unaligned readers. Callers check bounds first. */
-static inline uint16_t xxbyte_u16le(const uint8_t *p)
-{
-    return (uint16_t)(p[0] | ((uint16_t)p[1] << 8));
-}
-
-static inline uint32_t xxbyte_u32le(const uint8_t *p)
-{
-    return (uint32_t)p[0] | ((uint32_t)p[1] << 8) | ((uint32_t)p[2] << 16) | ((uint32_t)p[3] << 24);
-}
-
-static inline uint64_t xxbyte_u64le(const uint8_t *p)
-{
-    return (uint64_t)xxbyte_u32le(p) | ((uint64_t)xxbyte_u32le(p + 4) << 32);
-}
-
-static inline uint16_t xxbyte_u16be(const uint8_t *p)
-{
-    return (uint16_t)(((uint16_t)p[0] << 8) | p[1]);
-}
-
-static inline uint32_t xxbyte_u32be(const uint8_t *p)
-{
-    return ((uint32_t)p[0] << 24) | ((uint32_t)p[1] << 16) | ((uint32_t)p[2] << 8) | (uint32_t)p[3];
-}
-
-/* Sign-extends the low bits of value. */
-static inline int64_t xxbyte_sext(uint64_t value, unsigned bits)
-{
-    uint64_t sign = UINT64_C(1) << (bits - 1);
-    value &= (bits >= 64) ? ~UINT64_C(0) : ((UINT64_C(1) << bits) - 1);
-    return (int64_t)((value ^ sign) - sign);
-}
-
-/* Appends an operand; returns NULL once XXBYTE_MAX_OPERANDS are in use. */
-xxbyte_operand *xxbyte_add_operand(xxbyte_instruction *instruction, xxbyte_operand_type type, uint32_t size, int64_t value);
-xxbyte_operand *xxbyte_add_index(xxbyte_instruction *instruction, xxbyte_index_kind kind, uint32_t size, int64_t value);
+#include "xxbyte_decode_fields.h"
 
 /* Formatting helpers; all return 0 on allocation failure. */
 int xxbyte_fmt_str(xxbyte_fmt *fmt, const char *text);
