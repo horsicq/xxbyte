@@ -4,7 +4,6 @@
 
 #if XXBYTE_USE_EBPF
 
-/* Linux instruction decoding and formatting are shared with cdisasm. */
 #include "xxbyte_ebpf_decode.inc"
 #include "xxbyte_ebpf_format.inc"
 
