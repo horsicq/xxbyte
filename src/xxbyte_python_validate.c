@@ -109,9 +109,9 @@ static int pyv_operand(const python_version *version, const xxbyte_instruction *
         (op->kind == PY_COMMON && arg >= version->common.count)) {
         return 0;
     }
-    if ((id == XXBYTE_PYTHON_ID_RAISE_VARARGS && arg > 2u) ||
+    if ((id == XXBYTE_PYTHON_ID_RAISE_VARARGS && arg > (version->mode == XXBYTE_PYTHON_MODE(2, 7) ? 3u : 2u)) ||
         (id == XXBYTE_PYTHON_ID_BUILD_SLICE && arg != 2u && arg != 3u) ||
-        (id == XXBYTE_PYTHON_ID_MAKE_FUNCTION && version->mode < PY(13) && (arg & ~15ull) != 0) ||
+        (id == XXBYTE_PYTHON_ID_MAKE_FUNCTION && version->mode >= PY(6) && version->mode < PY(13) && (arg & ~15ull) != 0) ||
         (id == XXBYTE_PYTHON_ID_SET_FUNCTION_ATTRIBUTE && arg != 1u && arg != 2u && arg != 4u && arg != 8u &&
          !(version->mode == PY(14) && arg == 16u)) ||
         (id == XXBYTE_PYTHON_ID_CALL_FUNCTION_EX && version->mode < PY(14) && arg > 1u) ||
@@ -131,6 +131,9 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
                                                 const xxbyte_python_validation_limits *limits, xxbyte_python_validation_diagnostic *diagnostic)
 {
     const xxbyte_python_code_object *m = &v->metadata;
+    const int py27 = v->mode == XXBYTE_PYTHON_MODE(2, 7);
+    const uint32_t stride = py27 ? 1u : 2u;
+    const xxbyte_python_object_kind name_kind = py27 ? XXBYTE_PYTHON_OBJECT_BYTES : XXBYTE_PYTHON_OBJECT_STR;
     const python_version *version;
     xxbyte_python_validation_limits defaults = {16u * 1024u * 1024u, 1024u * 1024u, 1024u * 1024u, 8u * 1024u * 1024u};
     xxbyte_python_object_desc desc[XXBYTE_PYTHON_CODE_FIELD_COUNT];
@@ -143,10 +146,10 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
     size_t position_count;
     xxbyte_python_validation_status result;
 
-    if (v->mode < PY(6) || v->mode > PY(14)) {
-        FAIL(INVALID_VERSION, BYTES, 0, "strict validation supports CPython 3.6 through 3.14 release layouts");
+    if (v->mode != XXBYTE_PYTHON_MODE(2, 7) && (v->mode < PY(6) || v->mode > PY(14))) {
+        FAIL(INVALID_VERSION, BYTES, 0, "strict validation supports CPython 2.7 and 3.6 through 3.14 release layouts");
     }
-    version = &xxbyte_python_versions[8u + XXBYTE_PYTHON_MODE_MINOR(v->mode)];
+    version = &xxbyte_python_versions[v->mode == XXBYTE_PYTHON_MODE(2, 7) ? 7u : 8u + XXBYTE_PYTHON_MODE_MINOR(v->mode)];
     if (limits == NULL) {
         limits = &defaults;
     }
@@ -171,7 +174,7 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
         }
         expected = field == FIELD(BYTES) || field == FIELD(LINE_TABLE) || field == FIELD(EXCEPTION_TABLE) || field == FIELD(LOCALSPLUS_KINDS) ?
             XXBYTE_PYTHON_OBJECT_BYTES : field == FIELD(FILENAME) || field == FIELD(NAME) || field == FIELD(QUALNAME) ?
-            XXBYTE_PYTHON_OBJECT_STR : XXBYTE_PYTHON_OBJECT_TUPLE;
+            name_kind : XXBYTE_PYTHON_OBJECT_TUPLE;
         if (xxbyte_python_object_info(file, v->members[field], &desc[field]) != XXBYTE_STATUS_OK || desc[field].kind != expected) {
             return pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_FIELD_TYPE, (xxbyte_python_code_field)field, 0, "code member has wrong marshal type");
         }
@@ -187,7 +190,7 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
                 xxbyte_python_object child;
                 xxbyte_python_object_desc name;
                 if (xxbyte_python_object_child(file, v->members[field], i, &child) != XXBYTE_STATUS_OK ||
-                    xxbyte_python_object_info(file, child, &name) != XXBYTE_STATUS_OK || name.kind != XXBYTE_PYTHON_OBJECT_STR) {
+                    xxbyte_python_object_info(file, child, &name) != XXBYTE_STATUS_OK || name.kind != name_kind) {
                     return pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_NAME_TYPE, (xxbyte_python_code_field)field, i, "name table element is not a string");
                 }
             }
@@ -200,7 +203,7 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
     parameter_count = (uint64_t)m->argcount + (uint64_t)m->kwonlyargcount + ((m->flags & 4u) != 0) + ((m->flags & 8u) != 0);
     /* All public co_flags bits of these releases, including __future__ flags.
      * Reject mutually exclusive generator/coroutine layouts. */
-    if ((m->flags & ~(v->mode == PY(14) ? 0x3fe0fffu : 0x1fe03ffu)) != 0 ||
+    if ((m->flags & ~(py27 ? 0x3e07fu : v->mode == PY(14) ? 0xffe0fffu : 0x1fe03ffu)) != 0 ||
         ((m->flags & 0x20u) != 0 && (m->flags & (0x80u | 0x200u)) != 0) ||
         ((m->flags & 0x80u) != 0 && (m->flags & 0x200u) != 0)) {
         FAIL(INVALID_FLAGS, BYTES, 0, "unknown or conflicting code flags");
@@ -216,11 +219,21 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
         for (i = 0; i < desc[locals].count; ++i) {
             uint32_t kind = kinds[i];
             uint32_t scope = kind & 0xe0u;
-            if ((kind & ~(v->mode >= PY(12) ? 0xf0u : 0xe0u)) != 0 ||
+            if ((kind & ~(v->mode >= PY(14) ? 0xfeu : v->mode >= PY(12) ? 0xf0u : 0xe0u)) != 0 ||
                 (scope != 0x20u && scope != 0x40u && scope != 0x60u && scope != 0x80u) ||
                 ((kind & 0x10u) != 0 && (kind & 0x20u) == 0) ||
                 (phase > 0 && (kind & 0x20u) != 0) || (phase == 2 && scope != 0x80u)) {
                 FAIL(INVALID_LOCALSPLUS, LOCALSPLUS_KINDS, i, "invalid localsplus kind bits or slot order");
+            }
+            if (v->mode >= PY(14)) {
+                uint32_t expected = i < (uint32_t)m->posonlyargcount ? 2u :
+                    i < (uint32_t)m->argcount ? 6u :
+                    i < (uint32_t)m->argcount + (uint32_t)m->kwonlyargcount ? 4u :
+                    (m->flags & 4u) && i == (uint32_t)m->argcount + (uint32_t)m->kwonlyargcount ? 10u :
+                    (m->flags & 8u) && i == parameter_count - 1u ? 12u : 0u;
+                if ((kind & 14u) != expected || (expected && !(kind & 32u))) {
+                    FAIL(INVALID_LOCALSPLUS, LOCALSPLUS_KINDS, i, "argument kind bits disagree with parameter layout");
+                }
             }
             if (scope == 0x80u) {
                 phase = 2;
@@ -232,10 +245,10 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
     if (parameter_count > m->local_count || (v->mode < PY(11) && m->nlocals != (int64_t)desc[locals].count)) {
         FAIL(INVALID_COUNTS, VARNAMES, 0, "argument/local counts disagree with variable table");
     }
-    if (m->code_size == 0 || (m->code_size & 1u) != 0) {
+    if (m->code_size == 0 || (!py27 && (m->code_size & 1u) != 0)) {
         FAIL(INVALID_CODE_SIZE, BYTES, 0, "wordcode must be nonempty and even sized");
     }
-    boundaries = (uint8_t *)xx_mem_calloc((size_t)m->code_size / 2u + 1u, 1);
+    boundaries = (uint8_t *)xx_mem_calloc((size_t)m->code_size / stride + 1u, 1);
     if (boundaries == NULL) {
         FAIL(NO_MEMORY, BYTES, 0, "cannot allocate instruction boundary map");
     }
@@ -252,11 +265,12 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
             result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_OPCODE, FIELD(BYTES), offset, "undefined opcode, truncated instruction or prefix overflow");
             break;
         }
-        if (pyv_runtime_id(insn.id) || xxbyte_python_stack_effect(v->mode, &insn, 0, &effect) == XXBYTE_STATUS_UNSUPPORTED_FORMAT) {
+        int dynamic27 = py27 && (insn.id == XXBYTE_PYTHON_ID_END_FINALLY || insn.id == XXBYTE_PYTHON_ID_WITH_CLEANUP);
+        if (pyv_runtime_id(insn.id) || (!dynamic27 && xxbyte_python_stack_effect(v->mode, &insn, 0, &effect) == XXBYTE_STATUS_UNSUPPORTED_FORMAT)) {
             result = pyv_diag(diagnostic, XXBYTE_PYTHON_RUNTIME_OPCODE, FIELD(BYTES), offset, "runtime specialised, instrumented, executor or reserved opcode");
             break;
         }
-        if (!pyv_operand(version, &insn) || xxbyte_python_stack_effect(v->mode, &insn, 0, &effect) != XXBYTE_STATUS_OK) {
+        if (!pyv_operand(version, &insn) || (!dynamic27 && xxbyte_python_stack_effect(v->mode, &insn, 0, &effect) != XXBYTE_STATUS_OK)) {
             result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_OPERAND, FIELD(BYTES), offset, "invalid opcode operand");
             break;
         }
@@ -264,12 +278,16 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
             result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_CACHE, FIELD(BYTES), offset, "CACHE outside instruction cache region");
             break;
         }
-        for (i = 0; i + 2u < insn.size - insn.table_count * 2u; i += 2u) {
+        if (py27 && insn.size > 1u && !insn.operand_count) {
+            result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_OPERAND, FIELD(BYTES), offset, "EXTENDED_ARG before a non-argument opcode");
+            break;
+        }
+        for (i = 0; i + (py27 ? 3u : 2u) < insn.size - insn.table_count * 2u; i += py27 ? 3u : 2u) {
             if (version->ops[insn.code[i]].id != XXBYTE_PYTHON_ID_EXTENDED_ARG) {
                 result = pyv_diag(diagnostic, XXBYTE_PYTHON_RUNTIME_OPCODE, FIELD(BYTES), offset + i, "runtime-specialised EXTENDED_ARG prefix");
                 break;
             }
-            if (i >= 6u) {
+            if (i >= (py27 ? 9u : 6u)) {
                 result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_OPERAND, FIELD(BYTES), offset + i, "more than three EXTENDED_ARG prefixes");
                 break;
             }
@@ -331,10 +349,10 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
             result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_FREE_INDEX, FIELD(BYTES), offset, "COPY_FREE_VARS count disagrees with free slots");
             break;
         }
-        boundaries[offset / 2u] = 1;
+        boundaries[offset / stride] = 1;
         offset += insn.size;
     }
-    boundaries[m->code_size / 2u] = 1;
+    boundaries[m->code_size / stride] = 1;
     /* Second linear pass avoids quadratic boundary searches and validates
      * backward targets, prefix interiors and cache interiors identically. */
     offset = 0;
@@ -345,7 +363,7 @@ static xxbyte_python_validation_status pyv_code(const xxbyte_python_file *file, 
         for (i = 0; i < insn.operand_count; ++i) {
             if (insn.operands[i].type == XXBYTE_OPERAND_BRANCH) {
                 int64_t target = insn.operands[i].value;
-                if (target < 0 || (uint64_t)target >= m->code_size || (target & 1) != 0 || boundaries[target / 2u] == 0) {
+                if (target < 0 || (uint64_t)target >= m->code_size || (!py27 && (target & 1) != 0) || boundaries[target / stride] == 0) {
                     result = pyv_diag(diagnostic, XXBYTE_PYTHON_INVALID_JUMP, FIELD(BYTES), offset, "jump target is not an instruction boundary within code");
                     break;
                 }

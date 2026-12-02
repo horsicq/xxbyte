@@ -22,13 +22,13 @@ xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction
         return XXBYTE_STATUS_INVALID_ARGUMENT;
     }
     memset(info, 0, sizeof(*info));
-    if (mode < PY(6) || mode > PY(14)) {
+    if (mode != XXBYTE_PYTHON_MODE(2, 7) && (mode < PY(6) || mode > PY(14))) {
         return XXBYTE_STATUS_UNSUPPORTED_MODE;
     }
     if (instruction == NULL || instruction->family != XXBYTE_FAMILY_PYTHON || instruction->mode != mode || (jump != 0 && jump != 1)) {
         return XXBYTE_STATUS_INVALID_ARGUMENT;
     }
-    version = &xxbyte_python_versions[8u + XXBYTE_PYTHON_MODE_MINOR(mode)];
+    version = &xxbyte_python_versions[mode == XXBYTE_PYTHON_MODE(2, 7) ? 7u : 8u + XXBYTE_PYTHON_MODE_MINOR(mode)];
     op = &version->ops[instruction->opcode & 255u];
     if (instruction->id == 0 || instruction->id != op->id ||
         instruction->operand_count != (op->kind == PY_NONE ? 0u : op->kind == PY_PAIR ? 2u : 1u)) {
@@ -39,6 +39,10 @@ xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction
         if (arg > INT32_MAX && instruction->id != XXBYTE_PYTHON_ID_LOAD_SMALL_INT) {
             return XXBYTE_STATUS_INVALID_INSTRUCTION;
         }
+    }
+    if (mode == XXBYTE_PYTHON_MODE(2, 7)) {
+        int handled = xxbyte_python_py27_effect(instruction, jump, info);
+        if (handled) return handled > 0 ? XXBYTE_STATUS_OK : handled == -1 ? XXBYTE_STATUS_UNSUPPORTED_FORMAT : XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
     /* The release's opcode table decides availability. These formulas state
      * base-opcode semantics, with version changes explicit. No default net
@@ -132,7 +136,7 @@ xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction
         EFFECT(STORE_FAST, -1, 1);
         EFFECT(STORE_DEREF, -1, 1);
         EFFECT(STORE_ANNOTATION, -1, 1);
-        EFFECT(RETURN_VALUE, -1, 1);
+        EFFECT(RETURN_VALUE, mode >= PY(14) ? 0 : -1, 1);
         EFFECT(PRINT_EXPR, -1, 1);
         EFFECT(IMPORT_STAR, -1, 1);
         EFFECT(GEN_START, -1, 1);
@@ -225,7 +229,7 @@ xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction
         EFFECT(BUILD_MAP_UNPACK, 1 - (int64_t)arg, arg);
         EFFECT(BUILD_MAP_UNPACK_WITH_CALL, 1 - (int64_t)arg, arg);
         EFFECT(BUILD_TUPLE_UNPACK_WITH_CALL, 1 - (int64_t)arg, arg);
-        EFFECT(BUILD_SLICE, arg == 3 ? -2 : -1, arg == 3 ? 3 : 2);
+        EFFECT(BUILD_SLICE, mode >= PY(14) ? 1 - (int64_t)arg : arg == 3 ? -2 : -1, mode >= PY(14) ? arg : arg == 3 ? 3 : 2);
         EFFECT(FORMAT_VALUE, (arg & 4u) != 0 ? -1 : 0, (arg & 4u) != 0 ? 2 : 1);
         EFFECT(RAISE_VARARGS, -(int64_t)arg, arg);
         EFFECT(CALL_FUNCTION, -(int64_t)arg, arg + 1);

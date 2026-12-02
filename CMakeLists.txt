@@ -374,3 +374,18 @@ if(XXBYTE_INSTALL)
     install(FILES docs/BUILD.md
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/xxbyte/docs)
 endif()
+
+if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_PYTHON)
+    add_executable(xxbyte_test_python_py27 tests/test_python_py27.c)
+    target_compile_features(xxbyte_test_python_py27 PRIVATE c_std_11)
+    target_link_libraries(xxbyte_test_python_py27 PRIVATE xxbyte::xxbyte)
+    add_test(NAME xxbyte_python_py27 COMMAND xxbyte_test_python_py27)
+    set(XXBYTE_PYTHON314 "$ENV{XXDECOMPILER_PYTHON314}" CACHE FILEPATH "CPython 3.14 compile-only oracle")
+    if(XXBYTE_PYTHON314)
+        add_test(NAME xxbyte_python_foundations_314
+            COMMAND "${XXBYTE_PYTHON314}" -I -B "${CMAKE_CURRENT_SOURCE_DIR}/tests/check_python_foundations.py"
+            --driver $<TARGET_FILE:xxbyte_python_foundations_driver> --fixtures "${XXBYTE_PYTHON_FIXTURES}"
+            --output "${CMAKE_CURRENT_BINARY_DIR}/python-foundations-314.json")
+        set_tests_properties(xxbyte_python_foundations_314 PROPERTIES TIMEOUT 1800 LABELS "python;compile-only;stdlib;3.14")
+    endif()
+endif()

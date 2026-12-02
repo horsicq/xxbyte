@@ -69,6 +69,7 @@ typedef struct python_mnemonic {
 extern const python_mnemonic xxbyte_python_mnemonics[XXBYTE_PYTHON_ID_COUNT];
 extern const python_version xxbyte_python_versions[];
 extern const size_t xxbyte_python_version_count;
+int xxbyte_python_py27_effect(const xxbyte_instruction *, int, xxbyte_python_stack_info *);
 
 #endif
 

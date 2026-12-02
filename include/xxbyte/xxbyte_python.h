@@ -862,7 +862,7 @@ typedef struct xxbyte_python_stack_info {
     uint32_t width; /* COPY/SWAP depth, ROT width, or number duplicated */
 } xxbyte_python_stack_info;
 
-/* CPython 3.6-3.14 base opcodes only. jump is 0 (fall through) or 1
+/* CPython 2.7 and 3.6-3.14 base opcodes only. jump is 0 (fall through) or 1
  * (taken). Effects follow dis.stack_effect, including PRECALL's accounting;
  * NULL/call protocol interpretation belongs to the decompiler. Unsupported
  * adaptive/instrumented opcodes fail. Zero COPY/SWAP depths and counts whose
@@ -871,6 +871,18 @@ typedef struct xxbyte_python_stack_info {
  * accounting; their dynamic unwinding belongs to the decompiler. */
 XXBYTE_API xxbyte_status xxbyte_python_stack_effect(uint32_t mode, const xxbyte_instruction *instruction, int jump,
                                                    xxbyte_python_stack_info *info);
+/* Python 2.7 END_FINALLY and WITH_CLEANUP depend on the block-stack
+ * state. The ordinary effect API returns UNSUPPORTED_FORMAT for these
+ * two opcodes. This explicit-state API reports their raw value-stack
+ * effects; block unwinding remains the caller's responsibility.
+ * WHY_VALUE includes a saved return value or continue target. suppress
+ * is 0 except for WITH_CLEANUP with EXCEPTION, where 1 means suppression. */
+typedef enum xxbyte_python_py27_cleanup_state {
+    XXBYTE_PYTHON_PY27_CLEANUP_NONE, XXBYTE_PYTHON_PY27_CLEANUP_WHY,
+    XXBYTE_PYTHON_PY27_CLEANUP_WHY_VALUE, XXBYTE_PYTHON_PY27_CLEANUP_EXCEPTION
+} xxbyte_python_py27_cleanup_state;
+XXBYTE_API xxbyte_status xxbyte_python_py27_cleanup_effect(const xxbyte_instruction *, xxbyte_python_py27_cleanup_state,
+                                                          int suppress, xxbyte_python_stack_info *);
 /* For permutations, maps an output slot to its input slot, top numbered 0.
  * Slots below the affected window map to themselves (shifted for copies).
  * This compact representation supports arbitrary widths without allocation. */

@@ -76,7 +76,7 @@ xxbyte_status xxbyte_python_view_positions(const xxbyte_python_code_view *view,
     if (view == NULL || (view->line_table == NULL && view->line_table_size != 0)) {
         return XXBYTE_STATUS_INVALID_ARGUMENT;
     }
-    if (view->mode < PY(6) || view->mode > PY(14)) {
+    if (view->mode != XXBYTE_PYTHON_MODE(2, 7) && (view->mode < PY(6) || view->mode > PY(14))) {
         return XXBYTE_STATUS_UNSUPPORTED_MODE;
     }
     r.data = view->line_table;
@@ -84,7 +84,7 @@ xxbyte_status xxbyte_python_view_positions(const xxbyte_python_code_view *view,
     r.pos = 0;
     line = view->metadata.first_line;
     code_size = view->metadata.code_size;
-    if (line < 0 || (code_size & 1u) != 0) {
+    if (line < 0 || (view->mode >= PY(6) && (code_size & 1u) != 0)) {
         return XXBYTE_STATUS_INVALID_INSTRUCTION;
     }
     if (view->mode < PY(11)) {
@@ -93,7 +93,7 @@ xxbyte_status xxbyte_python_view_positions(const xxbyte_python_code_view *view,
         }
         while (r.pos < r.size) {
             uint32_t delta = r.data[r.pos++];
-            int32_t dline = (int8_t)r.data[r.pos++];
+            int32_t dline = view->mode == XXBYTE_PYTHON_MODE(2, 7) ? (int32_t)r.data[r.pos++] : (int32_t)(int8_t)r.data[r.pos++];
             uint32_t end;
             if (delta > code_size - address) {
                 return XXBYTE_STATUS_INVALID_INSTRUCTION;
