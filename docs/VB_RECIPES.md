@@ -42,3 +42,8 @@ remains an exact decimal. The equivalent listing flag is `XXBYTE_LISTING_EXACT`;
 CLI `--exact` forwards it. Container listings retain the full `proc_size`, including
 bytes normally trimmed after STOP. This flag currently has no effect on other
 families. Listing addresses/byte columns can be disabled with `-A -B`.
+
+ParmAry1St uses `aw`: a signed frame reference and signed 16-bit element
+index. Both pinned runtimes sign-extend the index before scaling it by 16
+and adding it to array data (VB5 RVA103978; VB6 RVAfef44). It is not an
+unsigned dimension count. This describes encoding, not array bounds validity.

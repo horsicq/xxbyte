@@ -33,6 +33,11 @@
  * frame slots.
  */
 
+/* Q3 operand correction: ParmAry1St second word is a signed element index.
+ * MSVBVM50 SHA256 8611dc1b60ae5c383bba6cb3ffd8a51aeebff23b95844f0ab3d6e5ecd0fadc84:
+ * RVA 103978 sign-extends, 10397c scales by 16, 10397f adds to array data.
+ * MSVBVM60 SHA256 b18870f6f2471b0c3a2dafe28f74d3c4bb3fc4edf333e9f2a0909096c8453aed:
+ * RVAs fef44/fef48/fef4b perform the same operations. See operand_handler_audit.json. */
 /* Reproduce: python3 tools/vb/generate_catalog.py [--check]. */
 #include "xxbyte_vb_tables.h"
 #if XXBYTE_USE_VB
@@ -491,7 +496,7 @@ const vb_mnemonic xxbyte_vb_mnemonics[XXBYTE_VB_ID_COUNT] = {
     {"InputItemBool", "", 0},
     {"InputItemDate", "", 0},
     {"PopAd", "", 0},
-    {"ParmAry1St", "an", 0},
+    {"ParmAry1St", "aw", 0},
     {"Ary1LdUI1", "", 0},
     {"Ary1LdR8", "", 0},
     {"Ary1LdRfVar", "", 0},

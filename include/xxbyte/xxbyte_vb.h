@@ -1002,7 +1002,10 @@ XXBYTE_API xxbyte_status xxbyte_vb_proc_code_size(uint32_t mode, const uint8_t *
  *                         LitVarStr, LateMem*): a BSTR literal or a
  *                         NUL-terminated UTF-16 member name, quoted with C
  *                         escapes (\", \\, \r, \n, \t, \xNN, \uNNNN) and cut
- *                         at 120 characters; a null pool entry is ""
+ *                         at 120 characters for literals only. Late-bound
+ *                         member names are never abbreviated; names that do
+ *                         not fit the resolver buffer retain the numeric index.
+ *                         A null pool entry is ""
  * and keeps the numeric form otherwise (global variable slots of ImpAdLd*
  * and ImpAdSt*, record descriptors, entries outside the pool).
  * VB5 ordinal names are pinned to MSVBVM50 5.2.82.44 exports.

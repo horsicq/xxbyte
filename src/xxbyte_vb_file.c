@@ -115,7 +115,8 @@ static int vb_array_ok(const vb_file *f, uint32_t va, uint64_t count, uint32_t r
 {
     uint64_t length = count * record_size;
 
-    return length <= 0xFFFFFFFFu && (length == 0 || xxpe_at_va(&f->pe, va, (uint32_t)length) != NULL);
+    return length <= 0xFFFFFFFFu && length <= UINT64_C(0x100000000) - va &&
+           (length == 0 || xxpe_at_va(&f->pe, va, (uint32_t)length) != NULL);
 }
 
 /* Validates a VB header at va: magic, ProjectInfo version and an object
@@ -190,7 +191,7 @@ static void vb_each_import(const vb_file *f, vb_import_visit visit, void *contex
         return;
     }
     rva = pe->dir_rva[XXPE_DIR_IMPORT];
-    for (n = 0; n < 4096u; ++n, rva += 20u) {
+    for (n = 0; n < 4096u && (uint64_t)n * 20u + 20u <= pe->dir_size[XXPE_DIR_IMPORT]; ++n, rva += 20u) {
         const uint8_t *p = xxpe_at(pe, rva, 20u);
         const char *dll;
         uint32_t lookup;
@@ -205,7 +206,7 @@ static void vb_each_import(const vb_file *f, vb_import_visit visit, void *contex
             return;
         }
         dll = xxpe_str(pe, xxbyte_u32le(p + 12), VB_MAX_NAME);
-        if (dll != NULL && visit(context, dll, thunk, lookup != 0 ? lookup : thunk)) {
+        if (dll != NULL && thunk != 0 && visit(context, dll, thunk, lookup != 0 ? lookup : thunk)) {
             return;
         }
     }
@@ -288,6 +289,7 @@ static size_t vb_import_name(const vb_file *f, uint32_t slot_rva, char *buffer, 
     const uint8_t *p;
     uint32_t index;
     uint32_t entry;
+    uint32_t i;
     size_t length;
 
     memset(&q, 0, sizeof(q));
@@ -297,11 +299,28 @@ static size_t vb_import_name(const vb_file *f, uint32_t slot_rva, char *buffer, 
         return 0;
     }
     index = (slot_rva - q.thunk_rva) / 4u;
-    p = (uint64_t)q.lookup_rva + 4u * (uint64_t)index <= 0xFFFFFFFFu ? xxpe_at(pe, q.lookup_rva + 4u * index, 4u) : NULL;
-    entry = p != NULL ? xxbyte_u32le(p) : 0u;
-    if (entry == 0) {
+    /* An aligned address after an IAT start is not sufficient: both arrays
+     * must contain every entry through this slot, without an earlier NULL.
+     * Bound work by the input size and require one file-backed range. */
+    if ((uint64_t)index + 1u > pe->size / 4u ||
+        (uint64_t)q.lookup_rva + 4u * ((uint64_t)index + 1u) > UINT64_C(0x100000000) ||
+        (uint64_t)q.thunk_rva + 4u * ((uint64_t)index + 1u) > UINT64_C(0x100000000) ||
+        4u * ((uint64_t)index + 1u) > UINT32_MAX) {
         return 0;
     }
+    p = xxpe_at(pe, q.lookup_rva, 4u * (index + 1u));
+    {
+        const uint8_t *iat = xxpe_at(pe, q.thunk_rva, 4u * (index + 1u));
+        if (p == NULL || iat == NULL) {
+            return 0;
+        }
+        for (i = 0; i <= index; ++i) {
+            if (xxbyte_u32le(p + 4u * i) == 0 || xxbyte_u32le(iat + 4u * i) == 0) {
+                return 0;
+            }
+        }
+    }
+    entry = xxbyte_u32le(p + 4u * index);
     length = vb_copy(buffer, size, 0, q.dll);
     length = vb_copy(buffer, size, length, "!");
     if ((entry & 0x80000000u) != 0) {
@@ -366,7 +385,7 @@ static size_t vb_proc_name(const vb_file *f, const vb_proc *p, char *buffer, siz
 }
 
 /* Appends a BSTR literal as a quoted, escaped string. */
-static size_t vb_quote(const uint8_t *chars, uint32_t count, char *buffer, size_t size)
+static size_t vb_quote(const uint8_t *chars, uint32_t count, char *buffer, size_t size, int abbreviate)
 {
     static const char hex[] = "0123456789ABCDEF";
     size_t at = 0;
@@ -382,7 +401,7 @@ static size_t vb_quote(const uint8_t *chars, uint32_t count, char *buffer, size_
         size_t n = 0;
         size_t k;
 
-        if (i == VB_MAX_STRING_CHARS) {
+        if (abbreviate && i == VB_MAX_STRING_CHARS) {
             esc[n++] = '.';
             esc[n++] = '.';
             esc[n++] = '.';
@@ -413,7 +432,7 @@ static size_t vb_quote(const uint8_t *chars, uint32_t count, char *buffer, size_
         for (k = 0; k < n; ++k) {
             buffer[at++] = esc[k];
         }
-        if (i == VB_MAX_STRING_CHARS) {
+        if (abbreviate && i == VB_MAX_STRING_CHARS) {
             break;
         }
     }
@@ -513,8 +532,14 @@ static size_t vb_resolve(void *context, const xxbyte_instruction *instruction, u
     if (p != NULL && p[0] == 0xA1u && p[5] == 0x0Bu && p[6] == 0xC0u && p[7] == 0x74u && p[8] == 0x02u && p[9] == 0xFFu && p[10] == 0xE0u && p[11] == 0x68u &&
         p[16] == 0xB8u && p[21] == 0xFFu && p[22] == 0xD0u) {
         uint32_t info = xxbyte_u32le(p + 12);
-        const char *lib = vb_str(f, vb_u32(f, info, &ok));
-        const char *fn = vb_str(f, vb_u32(f, info + 4u, &ok));
+        const char *lib;
+        const char *fn;
+
+        if (!vb_array_ok(f, info, 1, 8u)) {
+            return 0;
+        }
+        lib = vb_str(f, vb_u32(f, info, &ok));
+        fn = vb_str(f, vb_u32(f, info + 4u, &ok));
 
         if (ok && lib != NULL && fn != NULL) {
             size_t at = vb_copy(buffer, buffer_size, 0, lib);
@@ -573,7 +598,7 @@ static size_t vb_resolve(void *context, const xxbyte_instruction *instruction, u
             const uint8_t *chars = xxpe_at_va(&f->pe, entry, length + 2u);
 
             if (chars != NULL && xxbyte_u16le(chars + length) == 0) {
-                return vb_quote(chars, length / 2u, buffer, buffer_size);
+                return vb_quote(chars, length / 2u, buffer, buffer_size, strstr(instruction->mnemonic, "Late") == NULL);
             }
         }
     }
@@ -587,7 +612,7 @@ static size_t vb_resolve(void *context, const xxbyte_instruction *instruction, u
 
             if (ch == 0) {
                 const uint8_t *chars = n != 0 ? xxpe_at_va(&f->pe, entry, 2u * n) : NULL;
-                return chars != NULL ? vb_quote(chars, n, buffer, buffer_size) : 0;
+                return chars != NULL ? vb_quote(chars, n, buffer, buffer_size, 0) : 0;
             }
             if (c == NULL) {
                 return 0;
@@ -649,7 +674,7 @@ static void vb_name_events(vb_file *f, const vb_object *o, uint32_t object)
     uint32_t k;
     int ok = 1;
 
-    if ((o->type & VB_HAS_OPTIONAL_INFO) == 0 || !vb_array_ok(f, optional, 1, VB_OPTIONAL_INFO_SIZE)) {
+    if ((o->type & VB_HAS_OPTIONAL_INFO) == 0 || !vb_array_ok(f, o->info_va, 1, VB_OBJECT_INFO_SIZE + VB_OPTIONAL_INFO_SIZE)) {
         return;
     }
     controls = vb_u32(f, optional + 0x20u, &ok);
@@ -666,7 +691,7 @@ static void vb_name_events(vb_file *f, const vb_object *o, uint32_t object)
         const uint8_t *guid = xxpe_at_va(&f->pe, vb_u32(f, c + 8u, &ok), 16u);
         uint32_t e;
 
-        if (!ok || control == NULL || !vb_array_ok(f, table, 1, VB_EVENT_TABLE_HEADER) || !vb_array_ok(f, table + VB_EVENT_TABLE_HEADER, events, 4u)) {
+        if (!ok || control == NULL || !vb_array_ok(f, table, 1, VB_EVENT_TABLE_HEADER + events * 4u)) {
             ok = 1;
             continue;
         }

@@ -18,9 +18,10 @@ The Python APIs also accept CPython 2.7 variable-length bytecode. END_FINALLY an
 
 VB5/VB6 intrinsic event names use separately validated runtime tables
 (464/481 event slots; 595/630 ordinal names). Independent operand review covers
-368 handlers / 728 mode/slot mappings; 1,151 handlers / 1,568 mappings
-remain pending. Five newly completed batches cover frame/index/literal operands,
-conditional branches and CopyBytes paths, with 1,808 owned boundary cases and
-5,632 truncated prefixes. Catalog round trips and fixed-width leaf agreement are not
-complete independent semantic validation. Exact listings preserve procedure
+422 handlers / 802 mode/slot mappings; 1,097 handlers / 1,494 mappings
+remain pending. Reviewed fixtures cover 526 mappings with 2,104 invocations and
+6,240 truncated prefixes. Q2 hardens import membership and nested pointer extents
+and preserves complete UTF16 member names. Q3 corrects ParmAry1St's second word
+to a signed element index in both modes. Catalog round trips and control-flow
+exploration are not complete independent semantic validation. Exact listings preserve procedure
 extents; ordinary STOP trimming remains heuristic.
