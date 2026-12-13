@@ -642,6 +642,7 @@ static int vb_add_proc(vb_file *f, const vb_proc *proc)
 /* Names the event handlers of a form-like object from its control list. */
 static void vb_name_events(vb_file *f, const vb_object *o, uint32_t object)
 {
+    const xxbyte_vb_control_class *classes = f->mode == XXBYTE_VB_MODE_VB5 ? xxbyte_vb5_control_classes : xxbyte_vb_control_classes;
     uint32_t optional = o->info_va + VB_OBJECT_INFO_SIZE;
     uint32_t controls;
     uint32_t list;
@@ -673,8 +674,8 @@ static void vb_name_events(vb_file *f, const vb_object *o, uint32_t object)
             uint32_t d = xxbyte_u32le(guid) - VB_GUID_BASE;
 
             /* Each class owns eight GUIDs; its coclass is the third. */
-            if (d % 8u == 2u && d / 8u < XXBYTE_VB_CONTROL_CLASS_COUNT && xxbyte_vb_control_classes[d / 8u].event_count == events && events != 0) {
-                cls = &xxbyte_vb_control_classes[d / 8u];
+            if (d % 8u == 2u && d / 8u < XXBYTE_VB_CONTROL_CLASS_COUNT && classes[d / 8u].event_count == events && events != 0) {
+                cls = &classes[d / 8u];
             }
         }
         if (events > f->event_budget) {

@@ -983,7 +983,7 @@ XXBYTE_API xxbyte_status xxbyte_vb_proc_code_size(uint32_t mode, const uint8_t *
  * Procedure names: Object.Control_Event for event handlers, from the
  * optional object info's control list (controls, their GUIDs and event
  * tables, whose entries are stubs that load the descriptor), with event
- * names from MSVBVM60's own class table in event-sink slot order for the
+ * names from the selected MSVBVM50/MSVBVM60 class table in event-sink slot order for the
  * intrinsic controls (Form, CommandButton, TextBox, Timer, Menu, ...; slot 6
  * of a Form is Load) and Event<slot> for other controls or a count that does
  * not match; Object.Name for methods with a name in the public object
@@ -1006,7 +1006,7 @@ XXBYTE_API xxbyte_status xxbyte_vb_proc_code_size(uint32_t mode, const uint8_t *
  * and keeps the numeric form otherwise (global variable slots of ImpAdLd*
  * and ImpAdSt*, record descriptors, entries outside the pool).
  * VB5 ordinal names are pinned to MSVBVM50 5.2.82.44 exports.
- * Limitations: VB5 event names still use the unaudited VB6 class table; ActiveX controls' events
+ * Limitations: ActiveX controls' events
  * are Event<slot>; class modules' Class_Initialize/Class_Terminate and
  * other unnamed private procedures are Proc_<n>.
  */
