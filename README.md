@@ -15,3 +15,12 @@ to structural validation. See [Python foundations](docs/PYTHON.md) for ownership
 limits and the compile-only interpreter gates.
 
 The Python APIs also accept CPython 2.7 variable-length bytecode. END_FINALLY and WITH_CLEANUP require the explicit-state xxbyte_python_py27_cleanup_effect API; see its public header contract.
+
+VB5/VB6 intrinsic event names use separately validated runtime tables
+(464/481 event slots; 595/630 ordinal names). Independent operand review covers
+368 handlers / 728 mode/slot mappings; 1,151 handlers / 1,568 mappings
+remain pending. Five newly completed batches cover frame/index/literal operands,
+conditional branches and CopyBytes paths, with 1,808 owned boundary cases and
+5,632 truncated prefixes. Catalog round trips and fixed-width leaf agreement are not
+complete independent semantic validation. Exact listings preserve procedure
+extents; ordinary STOP trimming remains heuristic.
