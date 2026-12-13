@@ -1,0 +1,9 @@
+@PACKAGE_INIT@
+include(CMakeFindDependencyMacro)
+if(NOT TARGET xxfclib::xxfclib)
+    find_dependency(xxfclib CONFIG)
+endif()
+include("${CMAKE_CURRENT_LIST_DIR}/xxbyteTargets.cmake")
+set(xxbyte_USE_VB @XXBYTE_CONFIG_USE_VB@)
+set_target_properties(xxbyte::xxbyte PROPERTIES XXBYTE_VB_RECIPE_API 1 XXBYTE_VB_ENABLED ${xxbyte_USE_VB})
+check_required_components(xxbyte)
