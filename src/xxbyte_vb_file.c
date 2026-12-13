@@ -312,6 +312,8 @@ static size_t vb_import_name(const vb_file *f, uint32_t slot_rva, char *buffer, 
             xxbyte_vb_msvbvm60_ordinals[ordinal - XXBYTE_VB_MSVBVM60_ORDINAL_FIRST] != NULL) {
             return vb_copy(buffer, size, length, xxbyte_vb_msvbvm60_ordinals[ordinal - XXBYTE_VB_MSVBVM60_ORDINAL_FIRST]);
         }
+        if (vb_name_equal(q.dll, "MSVBVM50.DLL") && ordinal >= 100 && ordinal < 1000 && xxbyte_vb_msvbvm50_ordinals[ordinal - 100])
+            return vb_copy(buffer, size, length, xxbyte_vb_msvbvm50_ordinals[ordinal - 100]);
         return vb_copy_number(buffer, size, length, "#", ordinal);
     }
     {
@@ -584,9 +586,10 @@ static size_t vb_resolve(void *context, const xxbyte_instruction *instruction, u
             uint32_t ch = c != NULL ? xxbyte_u16le(c) : 0xFFFFu;
 
             if (ch == 0) {
-                return n != 0 ? vb_quote(xxpe_at_va(&f->pe, entry, 2u * n), n, buffer, buffer_size) : 0;
+                const uint8_t *chars = n != 0 ? xxpe_at_va(&f->pe, entry, 2u * n) : NULL;
+                return chars != NULL ? vb_quote(chars, n, buffer, buffer_size) : 0;
             }
-            if (ch < 0x20u || ch >= 0x7Fu) {
+            if (c == NULL) {
                 return 0;
             }
         }
@@ -811,7 +814,7 @@ static xxbyte_status vb_list_proc(vb_file *f, const vb_proc *p, uint32_t listing
                                                                                                                                         : XXBYTE_STATUS_OUT_OF_MEMORY;
     }
     status = xxbyte_vb_proc_code_size(f->mode, code, d.proc_size, &code_size);
-    if (status != XXBYTE_STATUS_OK) {
+    if (status != XXBYTE_STATUS_OK || (listing_flags & XXBYTE_LISTING_EXACT)) {
         code_size = d.proc_size;
     }
     if (!xx_buf_appendf(out, ": RTMI 0x%08X, code 0x%08X, 0x%X bytes", (unsigned)p->desc_va, (unsigned)(p->desc_va - d.proc_size), (unsigned)code_size) ||

@@ -19,7 +19,8 @@ extern "C" {
 #define XXBYTE_LISTING_NO_ADDRESS 0x0001u /* omit the address column */
 #define XXBYTE_LISTING_NO_BYTES 0x0002u   /* omit the instruction-bytes column */
 #define XXBYTE_LISTING_UPPERCASE 0x0004u  /* XXBYTE_FORMAT_UPPERCASE */
-#define XXBYTE_LISTING_KNOWN_FLAGS 0x0007u
+#define XXBYTE_LISTING_EXACT 0x10000u /* XXBYTE_FORMAT_EXACT; VB preserves full procedure extent */
+#define XXBYTE_LISTING_KNOWN_FLAGS 0x10007u
 
 /* The largest region xxbyte_disasm_device reads into memory. */
 #define XXBYTE_DEVICE_REGION_LIMIT (64u * 1024u * 1024u)

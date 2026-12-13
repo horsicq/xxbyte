@@ -1,7 +1,11 @@
 # xxbyte
 
 C11 library for disassembling bytecode such as .NET, Java, Python, WebAssembly,
-and Lua. Requires xxfclib.
+Lua, and Visual Basic 5/6 P-code. Requires xxfclib.
+
+VB exact formatting (`XXBYTE_FORMAT_EXACT`, CLI `--exact`) preserves opcode
+aliases, raw float/UI1 fields, numeric pool indices and full procedure extents.
+See [VB API](include/xxbyte/xxbyte_vb.h).
 
 [Build](docs/BUILD.md) · [API](include/xxbyte/) · [MIT license](LICENSE)
 

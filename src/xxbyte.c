@@ -399,7 +399,7 @@ int xxbyte_format_to_buf(const xxbyte_instruction *instruction, uint32_t flags, 
     }
     fmt.out = out;
     fmt.flags = flags;
-    fmt.resolver = resolver;
+    fmt.resolver = instruction->family == XXBYTE_FAMILY_VB && (flags & XXBYTE_FORMAT_EXACT) ? NULL : resolver;
     fmt.context = context;
     for (m = instruction->mnemonic; *m != '\0'; ++m) {
         char c = *m;

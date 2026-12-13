@@ -221,7 +221,8 @@ typedef size_t (*xxbyte_resolver)(void *context, const xxbyte_instruction *instr
 /* Formatter flags. Bits not defined here must be zero. */
 #define XXBYTE_FORMAT_DEFAULT 0x0000u
 #define XXBYTE_FORMAT_UPPERCASE 0x0001u /* uppercase the mnemonic */
-#define XXBYTE_FORMAT_KNOWN_FLAGS 0x0001u
+#define XXBYTE_FORMAT_EXACT 0x10000u /* VB: opcode selector, raw literals, numeric indices */
+#define XXBYTE_FORMAT_KNOWN_FLAGS 0x10001u
 
 XXBYTE_API const char *xxbyte_version(void);
 XXBYTE_API const char *xxbyte_status_string(xxbyte_status status);

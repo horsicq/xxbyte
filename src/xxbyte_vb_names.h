@@ -16,6 +16,8 @@ typedef struct xxbyte_vb_control_class {
     const uint8_t *events;
 } xxbyte_vb_control_class;
 
+extern const char *const xxbyte_vb_msvbvm50_ordinals[900];
+
 #define XXBYTE_VB_EVENT_NAME_COUNT 60u
 #define XXBYTE_VB_CONTROL_CLASS_COUNT 43u
 #define XXBYTE_VB_MSVBVM60_ORDINAL_FIRST 100u

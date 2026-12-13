@@ -33,10 +33,9 @@
  * frame slots.
  */
 
+/* Reproduce: python3 tools/vb/generate_catalog.py [--check]. */
 #include "xxbyte_vb_tables.h"
-
 #if XXBYTE_USE_VB
-
 #define G_JUMP XXBYTE_GROUP_JUMP
 #define G_COND XXBYTE_GROUP_CONDITIONAL
 #define G_CALL XXBYTE_GROUP_CALL
@@ -44,7 +43,6 @@
 #define G_THROW XXBYTE_GROUP_THROW
 #define G_SWITCH XXBYTE_GROUP_SWITCH
 #define G_STOP XXBYTE_GROUP_STOP
-
 const vb_mnemonic xxbyte_vb_mnemonics[XXBYTE_VB_ID_COUNT] = {
     {NULL, NULL, 0},
     {"LargeBos", "b", 0},
@@ -861,7 +859,6 @@ const vb_mnemonic xxbyte_vb_mnemonics[XXBYTE_VB_ID_COUNT] = {
     {"VarLateMemCallSt", "cn", G_CALL},
     {"VarLateMemStAd", "cn", G_CALL},
 };
-
 const vb_op xxbyte_vb_ops_primary[256] = {
     {XXBYTE_VB_ID_LARGEBOS, 2, 0}, /* 00 */
     {0, 0, 0}, /* 01 */
@@ -1120,7 +1117,6 @@ const vb_op xxbyte_vb_ops_primary[256] = {
     {0, 0, 0}, /* FE */
     {0, 0, 0}, /* FF */
 };
-
 const vb_op xxbyte_vb_ops_lead[5][256] = {
     {
         {0, 0, 0}, /* FB00 */
@@ -2413,7 +2409,6 @@ const vb_op xxbyte_vb_ops_lead[5][256] = {
         {0, 0, 0}, /* FFFF */
     },
 };
-
 #else
 typedef int xxbyte_vb_tables_disabled;
 #endif

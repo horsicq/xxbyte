@@ -253,7 +253,8 @@ target_include_directories(xxbyte
         ${CMAKE_CURRENT_SOURCE_DIR}/src
 )
 # xxbyte_xxfc.h exposes xxfclib buffers and devices.
-target_link_libraries(xxbyte PUBLIC xxfclib::xxfclib)
+target_link_libraries(xxbyte PUBLIC $<BUILD_INTERFACE:xxfclib::xxfclib> $<INSTALL_INTERFACE:xxfclib::xxfclib>)
+set_target_properties(xxbyte PROPERTIES XXBYTE_VB_RECIPE_API 1 XXBYTE_VB_ENABLED ${XXBYTE_CONFIG_USE_VB})
 
 if(NOT BUILD_SHARED_LIBS)
     target_compile_definitions(xxbyte PUBLIC XXBYTE_STATIC)
@@ -358,7 +359,15 @@ endif()
 # Installation covers xxbyte only; install xxfclib (and its cdisasm) from
 # its own tree. A static consumer links libxxfclib and libcdisasm as well.
 if(XXBYTE_INSTALL)
-    install(TARGETS xxbyte
+    include(CMakePackageConfigHelpers)
+    configure_package_config_file(cmake/xxbyteConfig.cmake.in "${CMAKE_CURRENT_BINARY_DIR}/xxbyteConfig.cmake"
+        INSTALL_DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/xxbyte")
+    write_basic_package_version_file("${CMAKE_CURRENT_BINARY_DIR}/xxbyteConfigVersion.cmake"
+        VERSION ${PROJECT_VERSION} COMPATIBILITY SameMajorVersion)
+    install(EXPORT xxbyteTargets NAMESPACE xxbyte:: DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/xxbyte")
+    install(FILES "${CMAKE_CURRENT_BINARY_DIR}/xxbyteConfig.cmake" "${CMAKE_CURRENT_BINARY_DIR}/xxbyteConfigVersion.cmake"
+        DESTINATION "${CMAKE_INSTALL_LIBDIR}/cmake/xxbyte")
+    install(TARGETS xxbyte EXPORT xxbyteTargets
         RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
         LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR}
         ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR}
@@ -371,7 +380,7 @@ if(XXBYTE_INSTALL)
         DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/xxbyte)
     install(FILES LICENSE README.md
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/xxbyte)
-    install(FILES docs/BUILD.md
+    install(FILES docs/BUILD.md docs/VB_RECIPES.md
         DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/doc/xxbyte/docs)
 endif()
 
@@ -387,5 +396,13 @@ if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_PYTHON)
             --driver $<TARGET_FILE:xxbyte_python_foundations_driver> --fixtures "${XXBYTE_PYTHON_FIXTURES}"
             --output "${CMAKE_CURRENT_BINARY_DIR}/python-foundations-314.json")
         set_tests_properties(xxbyte_python_foundations_314 PROPERTIES TIMEOUT 1800 LABELS "python;compile-only;stdlib;3.14")
+    endif()
+endif()
+
+if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_VB AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/vb/generate_catalog.py")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME xxbyte_vb_catalog_current COMMAND "${Python3_EXECUTABLE}" -I
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/vb/generate_catalog.py" --check)
     endif()
 endif()

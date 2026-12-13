@@ -90,8 +90,8 @@ static void vb_read_field(char c, const uint8_t *p, xxbyte_operand *op)
             op->flags = XXBYTE_OPERAND_FLAG_SIGNED;
             op->value = xxbyte_sext(xxbyte_u16le(p), 16);
             break;
+        case 'u': op->value = p[0]; op->extra = xxbyte_u16le(p); break;
         case 'b':
-        case 'u':
         case 'x': op->value = p[0]; break;
         case 'B':
             op->flags = XXBYTE_OPERAND_FLAG_SIGNED;
@@ -235,6 +235,25 @@ static const char *vb_op_layout(const vb_op *op, uint32_t mode)
         return layout + 1;
     }
     return layout;
+}
+
+xxbyte_status xxbyte_vb_get_recipe(uint32_t mode, uint32_t opcode, xxbyte_vb_recipe *out)
+{
+    const vb_op *op;
+    const vb_mnemonic *m;
+    if (out == NULL) return XXBYTE_STATUS_INVALID_ARGUMENT;
+    memset(out, 0, sizeof(*out));
+    if (vb_check_mode(mode) != XXBYTE_STATUS_OK) return XXBYTE_STATUS_UNSUPPORTED_MODE;
+    op = vb_op_of(opcode);
+    if (op == NULL || op->id == 0 || (mode == 5 && (op->flags & VB_OP_VB6)))
+        return XXBYTE_STATUS_INVALID_INSTRUCTION;
+    m = &xxbyte_vb_mnemonics[op->id];
+    out->opcode = opcode; out->id = op->id; out->group = m->group;
+    out->name = m->name; out->layout = vb_op_layout(op, mode);
+    out->opcode_size = opcode < VB_LEAD_FIRST ? 1u : 2u;
+    out->size = op->size;
+    if (out->layout != m->layout) out->size -= vb_field_size(m->layout[0]);
+    return XXBYTE_STATUS_OK;
 }
 
 static xxbyte_status vb_decode(uint32_t mode, const void *context, const uint8_t *code, size_t code_size, uint64_t address, xxbyte_instruction *instruction)
@@ -400,17 +419,21 @@ static int vb_fmt_value(xxbyte_fmt *fmt, char c, const xxbyte_operand *op)
         case 'B':
         case 'w':
         case 'd': return xxbyte_fmt_printf(fmt, "%lld", (long long)op->value);
-        case 'u': return xxbyte_fmt_printf(fmt, "%llu", (unsigned long long)op->value);
+        case 'u':
+            if (fmt->flags & XXBYTE_FORMAT_EXACT) return xxbyte_fmt_printf(fmt, "bits16(0x%04llX)", (unsigned long long)(op->extra & 0xFFFFu));
+            return xxbyte_fmt_printf(fmt, "%llu", (unsigned long long)op->value);
         case 'x': return xxbyte_fmt_printf(fmt, "0x%02llX", (unsigned long long)op->value);
         case 'f': {
             float value;
             uint32_t bits = (uint32_t)op->value;
+            if (fmt->flags & XXBYTE_FORMAT_EXACT) return xxbyte_fmt_printf(fmt, "bits32(0x%08X)", (unsigned)bits);
             memcpy(&value, &bits, sizeof(value));
             return xxbyte_fmt_float(fmt, value);
         }
         case 'F': {
             double value;
             uint64_t bits = (uint64_t)op->value;
+            if (fmt->flags & XXBYTE_FORMAT_EXACT) return xxbyte_fmt_printf(fmt, "bits64(0x%016llX)", (unsigned long long)bits);
             memcpy(&value, &bits, sizeof(value));
             return xxbyte_fmt_double(fmt, value);
         }
@@ -431,6 +454,8 @@ static int vb_format_operands(const xxbyte_instruction *instruction, xxbyte_fmt 
     if (fields == NULL) {
         return 0;
     }
+    if ((fmt->flags & XXBYTE_FORMAT_EXACT) &&
+        !xxbyte_fmt_printf(fmt, instruction->opcode < 0xFBu ? ".op%02X" : ".op%04X", (unsigned)instruction->opcode)) return 0;
     if (fields[0] == '*') {
         vb_split_layout(fields, &fields_end, &entry, &fixed);
         ++fields;

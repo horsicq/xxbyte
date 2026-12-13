@@ -58,7 +58,7 @@ xxbyte_status xxbyte_disasm_buf_ex(xxbyte_family family, uint32_t mode, const vo
 {
     size_t offset = 0;
     size_t unit;
-    uint32_t format_flags = XXBYTE_FORMAT_DEFAULT;
+    uint32_t format_flags = (listing_flags & XXBYTE_LISTING_EXACT) ? XXBYTE_FORMAT_EXACT : XXBYTE_FORMAT_DEFAULT;
     xxbyte_status status;
 
     if (out == NULL || (code == NULL && code_size != 0) || (listing_flags & ~(uint32_t)XXBYTE_LISTING_KNOWN_FLAGS) != 0) {

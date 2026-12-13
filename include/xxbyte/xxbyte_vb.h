@@ -1005,12 +1005,28 @@ XXBYTE_API xxbyte_status xxbyte_vb_proc_code_size(uint32_t mode, const uint8_t *
  *                         at 120 characters; a null pool entry is ""
  * and keeps the numeric form otherwise (global variable slots of ImpAdLd*
  * and ImpAdSt*, record descriptors, entries outside the pool).
- * Limitations: VB5's MSVBVM50 class table and ordinal names are not
- * included (no intact MSVBVM50.DLL was available), so VB5 ordinals print as
- * numbers and VB5 event names use the VB6 table; ActiveX controls' events
+ * VB5 ordinal names are pinned to MSVBVM50 5.2.82.44 exports.
+ * Limitations: VB5 event names still use the unaudited VB6 class table; ActiveX controls' events
  * are Event<slot>; class modules' Class_Initialize/Class_Terminate and
  * other unnamed private procedures are Proc_<n>.
  */
+
+/* Public encoding recipe, version 1. Strings are immutable library-owned data.
+ * Lookup accepts mode 0 (VB6), 5 or 6 and opcode 00..FA or FB00..FFFF.
+ * Invalid slots return INVALID_INSTRUCTION; out is cleared on failure.
+ * size is zero for variable layouts; opcode_size is one or two.
+ * Layout field codes are documented in docs/VB_RECIPES.md.
+ * EXACT formatting appends .opHH/.opHHHH and uses bits32/bits64 for IEEE
+ * literals and bits16 for UI1 (semantic low byte, raw word in operand.extra).
+ * It suppresses resolver substitutions. Other families ignore EXACT.
+ */
+#define XXBYTE_VB_RECIPE_API 1
+ typedef struct xxbyte_vb_recipe {
+    uint32_t opcode, id, group, size, opcode_size;
+    const char *name;
+    const char *layout;
+} xxbyte_vb_recipe;
+XXBYTE_API xxbyte_status xxbyte_vb_get_recipe(uint32_t mode, uint32_t opcode, xxbyte_vb_recipe *out);
 
 #ifdef __cplusplus
 }
