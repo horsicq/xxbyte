@@ -17,11 +17,15 @@ limits and the compile-only interpreter gates.
 The Python APIs also accept CPython 2.7 variable-length bytecode. END_FINALLY and WITH_CLEANUP require the explicit-state xxbyte_python_py27_cleanup_effect API; see its public header contract.
 
 VB5/VB6 intrinsic event names use separately validated runtime tables
-(464/481 event slots; 595/630 ordinal names). Independent operand review covers
-422 handlers / 802 mode/slot mappings; 1,097 handlers / 1,494 mappings
-remain pending. Reviewed fixtures cover 526 mappings with 2,104 invocations and
-6,240 truncated prefixes. Q2 hardens import membership and nested pointer extents
+(464/481 event slots; 595/630 ordinal names). Operand review covers all 2,296 mode/slot mappings and 1,519 handler entries
+for the pinned VB5/VB6 DLLs, with zero pending or undecidable mappings. V33
+completion explicitly assumes that runtime-computed buffers do not overwrite
+callee-saved register slots or return addresses unless derived from those slots;
+this is a frame-safety assumption, not a proved memory-safety property.
+Reviewed fixed fixtures cover 1,980 mappings / 7,920 boundary vectors;
+40 variable mappings retain separate proofs. Q2 hardens import membership and nested pointer extents
 and preserves complete UTF16 member names. Q3 corrects ParmAry1St's second word
-to a signed element index in both modes. Catalog round trips and control-flow
-exploration are not complete independent semantic validation. Exact listings preserve procedure
+to a signed element index in both modes. Catalog round trips are shared-decoder checks, distinct from the
+runtime-derived reviews. No DLL execution or compiler-produced procedure
+coverage is claimed. Exact listings preserve procedure
 extents; ordinary STOP trimming remains heuristic.
