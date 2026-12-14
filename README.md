@@ -22,7 +22,7 @@ for the pinned VB5/VB6 DLLs, with zero pending or undecidable mappings. V33
 completion explicitly assumes that runtime-computed buffers do not overwrite
 callee-saved register slots or return addresses unless derived from those slots;
 this is a frame-safety assumption, not a proved memory-safety property.
-Reviewed fixed fixtures cover 1,980 mappings / 7,920 boundary vectors;
+Reviewed fixed fixtures cover 1,980 mappings / 7,920 boundary vectors and 20,384 truncated prefixes;
 40 variable mappings retain separate proofs. Q2 hardens import membership and nested pointer extents
 and preserves complete UTF16 member names. Q3 corrects ParmAry1St's second word
 to a signed element index in both modes. Catalog round trips are shared-decoder checks, distinct from the
