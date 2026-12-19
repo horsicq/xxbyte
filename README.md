@@ -18,10 +18,12 @@ The Python APIs also accept CPython 2.7 variable-length bytecode. END_FINALLY an
 
 VB5/VB6 intrinsic event names use separately validated runtime tables
 (464/481 event slots; 595/630 ordinal names). Operand review covers all 2,296 mode/slot mappings and 1,519 handler entries
-for the pinned VB5/VB6 DLLs, with zero pending or undecidable mappings. V33
-completion explicitly assumes that runtime-computed buffers do not overwrite
+for MSVBVM50 5.2.82.44 and MSVBVM60 6.0.98.2, with zero pending or undecidable
+mappings. R2 revalidation checks all 3,062 dispatch cells: 2,296 valid and 766
+invalid, with zero mismatches. V33 completion explicitly assumes that runtime-computed buffers do not overwrite
 callee-saved register slots or return addresses unless derived from those slots;
-this is a frame-safety assumption, not a proved memory-safety property.
+this is a frame-safety assumption, not a proved memory-safety property. Recorded
+ABI, normal-return and procedure-frame contracts remain part of the review.
 Reviewed fixed fixtures cover 1,980 mappings / 7,920 boundary vectors and 20,384 truncated prefixes;
 40 variable mappings retain separate proofs. Q2 hardens import membership and nested pointer extents
 and preserves complete UTF16 member names. Q3 corrects ParmAry1St's second word
@@ -29,3 +31,11 @@ to a signed element index in both modes. Catalog round trips are shared-decoder 
 runtime-derived reviews. No DLL execution or compiler-produced procedure
 coverage is claimed. Exact listings preserve procedure
 extents; ordinary STOP trimming remains heuristic.
+
+The VB robustness suite checks 131,584 one/two-byte mode inputs, 2,000,000
+deterministic random/mutated inputs and 1,948,565 successful prefix comparisons
+(seed `0x5B6C011`). These checks supplement the runtime-derived operand review;
+they do not extend it to other runtime versions. External typelib/private names,
+ASCII code-page and overlong compound-name presentation, and shared PE overlap
+policy remain limitations. See [VB recipes](docs/VB_RECIPES.md) for the public
+encoding and exact-listing contract.
