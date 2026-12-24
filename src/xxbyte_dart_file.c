@@ -38,6 +38,11 @@
 #define DART_INLINE_DEPTH 48
 #define DART_REF_DEPTH 6
 #define DART_REF_BUDGET 64
+/* Object-table bytes one listing may re-read to expand references, per byte
+ * of input (dart2bytecode outputs need less than 1): without this cap, K
+ * references to an entry that itself holds K references cost K*K. */
+#define DART_EXPAND_PER_BYTE 4u
+#define DART_EXPAND_MIN 16384u
 
 enum {
     SEC_STRINGS = 0,
@@ -195,6 +200,7 @@ typedef struct dart_comp {
     uint64_t pool_size, insn_size;
     int ref_depth;
     unsigned ref_budget;
+    size_t expand_left; /* object-table bytes still allowed to be expanded */
 } dart_comp;
 
 static uint32_t rd_u8(dart_rd *r)
@@ -372,6 +378,7 @@ static void table_entry(dart_comp *c, uint32_t index, xx_buf_t *out, int style)
 {
     dart_rd r;
     uint32_t h;
+    size_t len;
     if (index >= c->nobj) {
         xx_buf_appendf(out, "#%u?", (unsigned)index);
         c->bad = 1;
@@ -380,14 +387,16 @@ static void table_entry(dart_comp *c, uint32_t index, xx_buf_t *out, int style)
     /* a reference outside any other is rendered with a fresh budget of
      * table expansions; past it (or too deep) the entry number is shown */
     if (c->ref_depth == 0) c->ref_budget = DART_REF_BUDGET;
-    if (c->ref_depth >= DART_REF_DEPTH || c->ref_budget == 0) {
+    len = (index + 1u < c->nobj ? c->obj_off[index + 1u] : c->obj_csize) - c->obj_off[index];
+    if (c->ref_depth >= DART_REF_DEPTH || c->ref_budget == 0 || len > c->expand_left) {
         xx_buf_appendf(out, "#%u", (unsigned)index);
         return;
     }
     --c->ref_budget;
+    c->expand_left -= len;
     r.d = c->d;
     r.p = c->obj_base + c->obj_off[index];
-    r.end = c->obj_base + (index + 1u < c->nobj ? c->obj_off[index + 1u] : c->obj_csize);
+    r.end = r.p + len;
     r.bad = 0;
     ++c->ref_depth;
     h = rd_pk(&r);
@@ -745,6 +754,7 @@ static xxbyte_status comp_open(dart_comp *c, const uint8_t *data, size_t size)
     memset(c, 0, sizeof(*c));
     c->d = data;
     c->size = size;
+    c->expand_left = size > (SIZE_MAX - DART_EXPAND_MIN) / DART_EXPAND_PER_BYTE ? SIZE_MAX : size * DART_EXPAND_PER_BYTE + DART_EXPAND_MIN;
     if (size < 8u || le32(data) != XXBYTE_DART_MAGIC) return XXBYTE_STATUS_INVALID_INSTRUCTION;
     c->version = le32(data + 4);
     if (c->version != XXBYTE_DART_MODE_DBC3) return XXBYTE_STATUS_UNSUPPORTED_FORMAT;

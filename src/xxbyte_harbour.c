@@ -323,6 +323,7 @@ static size_t switch_case(const uint8_t *code, size_t size, uint64_t address, xx
 {
     uint8_t op;
     memset(push, 0, sizeof(*push));
+    if (size == 0) return 0; /* the switch ends the buffer: no case follows */
     push->code = code;
     if (xxbyte_harbour_decode_one(code, size, address, push) != XXBYTE_STATUS_OK) return 0;
     op = code[0];

@@ -479,7 +479,8 @@ static int execute(cff_run *r, const uint8_t *data, size_t size, cff_rec *rec, u
 {
     int done = rec != NULL && rec->done;
     size_t end = done ? rec->end : size, pos = 0, pstart = r->npend;
-    const cff_mask *masks = done ? r->font->pool + rec->first : NULL;
+    /* an index, not a pointer: a nested first run may move the pool */
+    size_t first = done ? rec->first : 0;
     uint32_t nmasks = done ? rec->count : 0, k = 0;
 
     while (pos < end) {
@@ -554,10 +555,10 @@ static int execute(cff_run *r, const uint8_t *data, size_t size, cff_rec *rec, u
                 r->mask_bytes = (r->hint_count + 7u) / 8u;
             }
             if (done) {
-                while (k < nmasks && masks[k].off < pos) {
+                while (k < nmasks && r->font->pool[first + k].off < pos) {
                     ++k;
                 }
-                n = (k < nmasks && masks[k].off == pos) ? masks[k].len : 0;
+                n = (k < nmasks && r->font->pool[first + k].off == pos) ? r->font->pool[first + k].len : 0;
                 if (n != r->mask_bytes) {
                     /* fontTools: a subr's mask must have the length this glyph needs */
                     r->stop = depth == 0 ? (uint32_t)pos : r->stop;
@@ -1233,6 +1234,7 @@ static xxbyte_status list_woff(uint32_t mode, const uint8_t *data, size_t size, 
 {
     sfnt_table *tables;
     uint32_t n, i;
+    size_t inflated = 0; /* all the tables together stay within CFF_WOFF_TABLE_LIMIT */
     xxbyte_status status;
 
     if (size < 44) {
@@ -1258,8 +1260,9 @@ static xxbyte_status list_woff(uint32_t mode, const uint8_t *data, size_t size, 
         }
         if (comp == orig) {
             tables[i].data = data + off;
-        } else if (comp < orig && orig <= CFF_WOFF_TABLE_LIMIT) {
+        } else if (comp < orig && orig <= CFF_WOFF_TABLE_LIMIT - inflated) {
             size_t got = 0;
+            inflated += orig;
             tables[i].owned = (uint8_t *)xx_mem_alloc(orig ? orig : 1);
             if (tables[i].owned == NULL) {
                 uint32_t j;

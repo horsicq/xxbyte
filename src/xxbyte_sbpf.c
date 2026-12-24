@@ -754,7 +754,8 @@ static void sbpf_add_mem(xxbyte_instruction *insn, uint32_t base, int16_t off, u
 
 static void sbpf_add_branch(xxbyte_instruction *insn, uint32_t size, int64_t target_slot, int64_t encoded)
 {
-    xxbyte_operand *o = xxbyte_add_operand(insn, XXBYTE_OPERAND_BRANCH, size, target_slot * (int64_t)XXBYTE_SBPF_SLOT_SIZE);
+    /* modulo 2^64: target_slot * 8 overflows int64 for addresses >= 2^60 */
+    xxbyte_operand *o = xxbyte_add_operand(insn, XXBYTE_OPERAND_BRANCH, size, (int64_t)((uint64_t)target_slot * XXBYTE_SBPF_SLOT_SIZE));
     if (o != NULL) {
         o->extra = (uint64_t)encoded;
     }
@@ -889,8 +890,13 @@ static int sbpf_fmt_branch(xxbyte_fmt *fmt, const xxbyte_instruction *insn, uint
     if (r != 0) {
         return r > 0;
     }
-    slot = insn->operands[index].value / (int64_t)XXBYTE_SBPF_SLOT_SIZE;
-    if (insn->operands[index].value < 0) {
+    if (insn->operands[index].size == 2) {
+        /* a jump: address / 8 + off + 1 (the value wraps modulo 2^64) */
+        slot = (int64_t)(insn->address / XXBYTE_SBPF_SLOT_SIZE) + (int16_t)insn->operands[index].extra + 1;
+    } else {
+        slot = insn->operands[index].value / (int64_t)XXBYTE_SBPF_SLOT_SIZE;
+    }
+    if (slot < 0) {
         return xxbyte_fmt_str(fmt, "[invalid]");
     }
     return xxbyte_fmt_printf(fmt, "lbb_%llu", (unsigned long long)slot);

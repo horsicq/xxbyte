@@ -181,7 +181,8 @@ xxbyte_status xxbyte_lingo_decode_one(const uint8_t *code, size_t size, uint64_t
     o->flags = op_signed(op, width) ? XXBYTE_OPERAND_FLAG_SIGNED : 0;
     if (o->type == XXBYTE_OPERAND_BRANCH) {
         o->flags = 0;
-        o->value = op == XXBYTE_LINGO_ENDREPEAT ? (int64_t)address - obj : (int64_t)address + obj;
+        /* wraps (uint64_t), like the other families' branch targets */
+        o->value = (int64_t)(op == XXBYTE_LINGO_ENDREPEAT ? address - (uint64_t)obj : address + (uint64_t)obj);
     } else if (o->type == XXBYTE_OPERAND_FLOAT) {
         o->flags = 0;
         o->size = 4;
@@ -197,7 +198,8 @@ static int64_t raw_operand(const xxbyte_instruction *insn)
 {
     const xxbyte_operand *o = &insn->operands[0];
     uint32_t op = insn->id - 0x100u;
-    if (o->type == XXBYTE_OPERAND_BRANCH) return op == XXBYTE_LINGO_ENDREPEAT ? (int64_t)insn->address - o->value : o->value - (int64_t)insn->address;
+    if (o->type == XXBYTE_OPERAND_BRANCH)
+        return (int64_t)(op == XXBYTE_LINGO_ENDREPEAT ? insn->address - (uint64_t)o->value : (uint64_t)o->value - insn->address);
     if (o->type == XXBYTE_OPERAND_FLOAT && o->extra != 4) return (int64_t)(uint32_t)o->value;
     if (o->type == XXBYTE_OPERAND_FLOAT) return (int32_t)(uint32_t)o->value;
     return o->value;

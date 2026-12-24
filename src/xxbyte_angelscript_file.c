@@ -22,6 +22,11 @@
 #define AS_SANITY 1000000u
 #define AS_MAX_DEPTH 32
 #define AS_STR_SHOWN 48u
+/* Rendered type names and signatures are clipped to these lengths: types
+ * are cached and referenced by index, so without a limit a template whose
+ * arguments refer to the previous cached type grows exponentially. */
+#define AS_MAX_TYPE_TEXT 512u
+#define AS_MAX_SIG_TEXT 4096u
 
 #define AS_FUNC_SYSTEM 0
 #define AS_FUNC_SCRIPT 1
@@ -226,6 +231,17 @@ static int rd_name(as_ctx *c, xx_buf_t *b)
     return xx_buf_append(b, pool_str(c, off), len);
 }
 
+/* Shortens b to at most limit bytes, ending in "..." */
+static void clip_text(xx_buf_t *b, size_t limit)
+{
+    if (b->size > limit && b->data != NULL) {
+        b->size = limit - 3u;
+        memcpy(b->data + b->size, "...", 3);
+        b->size += 3u;
+        b->data[b->size] = 0;
+    }
+}
+
 static void put_escaped(xx_buf_t *b, const char *s, size_t len, size_t limit)
 {
     size_t i;
@@ -365,6 +381,7 @@ static int rd_typeinfo(as_ctx *c, xx_buf_t *b)
     }
     xx_buf_free(&ns);
     --c->depth;
+    clip_text(b, AS_MAX_TYPE_TEXT);
     if (!xx_buf_ok(b)) {
         return fail(c, XXBYTE_STATUS_OUT_OF_MEMORY);
     }
@@ -435,6 +452,7 @@ static int rd_datatype(as_ctx *c, xx_buf_t *b)
         if (!xx_buf_ok(&t)) {
             fail(c, XXBYTE_STATUS_OUT_OF_MEMORY);
         } else {
+            clip_text(&t, AS_MAX_TYPE_TEXT);
             c->dtypes.v[slot] = pool_add(c, t.data ? t.data : "", t.size);
             xx_buf_append(b, t.data ? t.data : "", t.size);
         }
@@ -649,10 +667,18 @@ static int rd_signature(as_ctx *c, as_sig *s)
             }
             xx_buf_append_char(t, '<');
             for (k = 0; k < n; ++k) {
-                if (k) {
-                    xx_buf_append_str(t, ", ");
+                xx_buf_t sub;
+                int got;
+                xx_buf_init(&sub);
+                got = rd_datatype(c, &sub);
+                if (got && t->size <= AS_MAX_SIG_TEXT) { /* the rest is clipped anyway */
+                    if (k) {
+                        xx_buf_append_str(t, ", ");
+                    }
+                    xx_buf_append(t, sub.data ? sub.data : "", sub.size);
                 }
-                if (!rd_datatype(c, t)) {
+                xx_buf_free(&sub);
+                if (!got) {
                     goto done;
                 }
             }
@@ -713,6 +739,7 @@ done:
     xx_buf_free(&ret);
     xx_buf_free(&ns);
     xx_buf_free(&parent);
+    clip_text(&s->text, AS_MAX_SIG_TEXT);
     if (!xx_buf_ok(&s->text) || !xx_buf_ok(&s->object)) {
         return fail(c, XXBYTE_STATUS_OUT_OF_MEMORY);
     }
@@ -874,6 +901,7 @@ static void list_bytecode(as_ctx *c, size_t start, uint32_t count, const uint32_
         }
         probe.at = at;
         probe.output = 0;
+        probe.st = XXBYTE_STATUS_OK; /* c may already have failed (the partial listing of a damaged function) */
         size = skip_instruction(&probe);
         if (size == 0) {
             break;

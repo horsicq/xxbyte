@@ -67,7 +67,7 @@ static void add_imm(xxbyte_instruction *insn, uint32_t size, int64_t value, uint
 static void add_jump(xxbyte_instruction *insn, uint64_t address, const uint8_t *p)
 {
     int32_t offset = (int32_t)rd32(p);
-    add(insn, XXBYTE_OPERAND_BRANCH, 0, XXBYTE_OPERAND_FLAG_SIGNED, 4, (int64_t)address + offset, (uint64_t)(int64_t)offset);
+    add(insn, XXBYTE_OPERAND_BRANCH, 0, XXBYTE_OPERAND_FLAG_SIGNED, 4, (int64_t)(address + (uint64_t)(int64_t)offset), (uint64_t)(int64_t)offset);
 }
 
 xxbyte_status xxbyte_sm_decode(uint32_t mode, const uint8_t *code, size_t size, uint64_t address, xxbyte_instruction *insn)

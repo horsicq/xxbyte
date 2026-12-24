@@ -654,6 +654,11 @@ static void combine(xlm_stack *s, uint32_t count, const char *prefix, const char
 {
     xx_buf_t joined;
     uint32_t i, base;
+    if (count == 0 && s->depth >= XLM_MAX_STACK) {
+        /* no room for the new item */
+        s->bad = 1;
+        return;
+    }
     xx_buf_init(&joined);
     xx_buf_append_str(&joined, prefix);
     if (count > s->depth) {

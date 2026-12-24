@@ -416,7 +416,8 @@ static xxbyte_status sm_parse(sm_xdr *x, uint32_t mode, const uint8_t *data, siz
     marker(&r, SM_MARK_SHARED);
     x->shared_kind = (uint8_t)u8(&r);
     if (r.st == XXBYTE_STATUS_OK && (u8(&r) != 0x21 || u8(&r) != 0xAB || u8(&r) != 0x21) && r.st == XXBYTE_STATUS_OK) return XXBYTE_STATUS_INVALID_INSTRUCTION;
-    if (!plausible(&r, x->counts[C_SCRIPTS], 0)) return r.st;
+    /* every script has a 20-byte entry further on: bounds the allocation */
+    if (!plausible(&r, x->counts[C_SCRIPTS], 20)) return r.st;
     x->shared = (sm_shared *)alloc(&r, x->counts[C_SCRIPTS], sizeof(sm_shared));
     if (r.st != XXBYTE_STATUS_OK) return r.st;
     if (x->shared_kind == 0x8C) {

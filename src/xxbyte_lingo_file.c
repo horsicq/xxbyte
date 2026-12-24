@@ -451,7 +451,7 @@ static int read_afterburner(lg_file *f)
     buf = inflate_new(f, f->d + r.pos, abmp_end - r.pos, abmp_ulen, &got);
     if (!buf) return 0;
     r.pos = abmp_end;
-    cur_init(&s, buf, abmp_ulen, f->le);
+    cur_init(&s, buf, got, f->le); /* only what was inflated: the rest of buf is uninitialized */
     cur_var(&s);
     cur_var(&s);
     res = cur_var(&s);
@@ -725,7 +725,13 @@ static lg_script *script_for(lg_file *f, int32_t id)
 
 static int add_child(lg_script *parent, lg_script *child)
 {
-    lg_script **n = (lg_script **)xx_mem_alloc((parent->nchildren + 1) * sizeof(*n));
+    lg_script **n;
+    uint32_t i;
+    /* once: slots that share an Lscr would otherwise make the listing
+     * exponential in the slot count (script_text recurses per child) */
+    for (i = 0; i < parent->nchildren; ++i)
+        if (parent->children[i] == child) return 1;
+    n = (lg_script **)xx_mem_alloc((parent->nchildren + 1) * sizeof(*n));
     if (!n) return 0;
     if (parent->nchildren) memcpy(n, parent->children, parent->nchildren * sizeof(*n));
     xx_mem_free(parent->children);

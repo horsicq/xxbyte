@@ -484,6 +484,17 @@ static size_t put_str(char *buffer, size_t buffer_size, size_t at, const char *s
     return put_text(buffer, buffer_size, at, (const uint8_t *)s, strlen(s));
 }
 
+/* Text that is already UTF-8, copied as is. */
+static size_t put_utf8_str(char *buffer, size_t buffer_size, size_t at, const char *s)
+{
+    for (; *s != '\0'; ++s, ++at) {
+        if (at + 1 < buffer_size) {
+            buffer[at] = *s;
+        }
+    }
+    return at;
+}
+
 static size_t finish(char *buffer, size_t buffer_size, size_t at)
 {
     if (buffer_size > 0) {
@@ -615,13 +626,13 @@ static size_t put_var(const vba_project *pr, char *buffer, size_t buffer_size, s
             finish(type, sizeof(type), t);
             if (t > 0) {
                 n = put_str(tmp, sizeof(tmp), n, "As ");
-                n = put_str(tmp, sizeof(tmp), n, type);
+                n = put_utf8_str(tmp, sizeof(tmp), n, type);
             }
         }
         finish(tmp, sizeof(tmp), n);
         if (n > 0) {
             at = put_str(buffer, buffer_size, at, " (");
-            at = put_str(buffer, buffer_size, at, tmp);
+            at = put_utf8_str(buffer, buffer_size, at, tmp);
             at = put_str(buffer, buffer_size, at, ")");
         }
     }

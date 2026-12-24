@@ -321,6 +321,13 @@ xxbyte_status xxbyte_amx_list_file(uint32_t mode, const uint8_t *data, size_t si
     /* the memory image of code and data */
     image_size = f.h.hea - f.h.cod;
     if (f.h.file_version <= 10 && (f.h.flags & XXBYTE_AMX_FLAG_COMPACT)) {
+        /* every cell of the image takes at least one encoded byte (Pawn's
+         * expand() requires the cell count to match exactly): a larger image
+         * cannot come from this file and would only allocate up to 4 GiB */
+        if ((uint64_t)image_size > (uint64_t)(f.h.size - f.h.cod) * f.h.cell_size) {
+            xx_buf_append_str(out, "; compact encoding does not expand\n");
+            return XXBYTE_STATUS_INVALID_INSTRUCTION;
+        }
         image = (uint8_t *)xx_mem_alloc(image_size ? image_size : 1u);
         if (!image) return XXBYTE_STATUS_OUT_OF_MEMORY;
         st = xxbyte_amx_expand(data + f.h.cod, f.h.size - f.h.cod, f.h.cell_size, image, image_size);
@@ -381,7 +388,7 @@ xxbyte_status xxbyte_amx_list_file(uint32_t mode, const uint8_t *data, size_t si
         }
     }
 #undef ADD_START
-    qsort(starts, start_count, sizeof(uint64_t), cmp_u64);
+    if (start_count) qsort(starts, start_count, sizeof(uint64_t), cmp_u64); /* starts is NULL when the code is empty */
 
     xx_buf_appendf(out, "\n; code: 0x%llX bytes\n", (unsigned long long)code_size);
     for (i = 0; i < start_count; ++i) {

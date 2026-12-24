@@ -140,7 +140,7 @@ static xxbyte_status fas_decode(uint32_t mode, const void *context, const uint8_
                 o->extra = (uint64_t)off;
                 /* the target is relative to the next instruction; operands
                  * of branches are last, so pos + need is the size */
-                o->value = (int64_t)(address + pos + need) + off;
+                o->value = (int64_t)(address + pos + need + (uint64_t)off); /* wraps, as uint64_t */
                 break;
             }
             case 'E':

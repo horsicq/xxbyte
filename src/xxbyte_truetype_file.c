@@ -99,6 +99,7 @@ static xxbyte_status read_sfnt(const uint8_t *data, size_t size, size_t offset, 
 static xxbyte_status read_woff(const uint8_t *data, size_t size, tt_font *f)
 {
     uint32_t n, i;
+    size_t inflated = 0; /* all the tables together stay within TT_WOFF_TABLE_LIMIT */
 
     f->count = 0;
     if (size < 44) {
@@ -124,8 +125,9 @@ static xxbyte_status read_woff(const uint8_t *data, size_t size, tt_font *f)
         }
         if (comp == orig) {
             t->data = data + off;
-        } else if (comp < orig && orig <= TT_WOFF_TABLE_LIMIT) {
+        } else if (comp < orig && orig <= TT_WOFF_TABLE_LIMIT - inflated) {
             size_t got = 0;
+            inflated += orig;
             t->owned = (uint8_t *)xx_mem_alloc(orig ? orig : 1);
             if (t->owned == NULL) {
                 font_free(f);
