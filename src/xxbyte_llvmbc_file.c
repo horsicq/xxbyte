@@ -25,6 +25,12 @@
 #include <stdio.h>
 #include <string.h>
 
+/* Every open block holds its own copy of the abbreviations it inherits from
+ * BLOCKINFO, so nesting multiplies them: a cap on the pointers all open
+ * blocks hold keeps a small hostile stream (many BLOCKINFO abbreviations,
+ * many nested blocks) from needing gigabytes. */
+#define LLVMBC_HELD_ABBREV_LIMIT (UINT64_C(1) << 22)
+
 typedef struct llvmbc_owned_abbrev {
     xxbyte_llvmbc_abbrev abbrev;
     xxbyte_llvmbc_abbrev_op ops[1];
@@ -71,6 +77,7 @@ struct xxbyte_llvmbc_walker {
         uint32_t count;
     } *retired; /* replaced sets: open blocks may still use their abbreviations */
     uint32_t retired_count, retired_capacity;
+    uint64_t held; /* abbreviation pointers of all open frames */
     xxbyte_llvmbc_state state;
 };
 
@@ -318,6 +325,9 @@ static xxbyte_status apply(xxbyte_llvmbc_walker *w, const xxbyte_instruction *in
             }
             w->frame_capacity = cap;
         }
+        if (info != NULL && w->held + info->abbrev_count > LLVMBC_HELD_ABBREV_LIMIT) {
+            return fail(w, XXBYTE_STATUS_LIMIT_REACHED);
+        }
         nf = &w->frames[w->depth + 1u];
         memset(nf, 0, sizeof(*nf));
         nf->width = (uint32_t)insn->operands[2].value;
@@ -332,6 +342,7 @@ static xxbyte_status apply(xxbyte_llvmbc_walker *w, const xxbyte_instruction *in
             }
         }
         nf->inherited = nf->abbrev_count;
+        w->held += nf->abbrev_count;
         ++w->depth;
         if (id == 0) {
             /* a BLOCKINFO block starts a new set */
@@ -358,6 +369,7 @@ static xxbyte_status apply(xxbyte_llvmbc_walker *w, const xxbyte_instruction *in
             w->next_count = w->next_capacity = 0;
             w->building = 0;
         }
+        w->held -= f->abbrev_count;
         free_frame(f);
         --w->depth;
         return XXBYTE_STATUS_OK;
@@ -393,9 +405,14 @@ static xxbyte_status apply(xxbyte_llvmbc_walker *w, const xxbyte_instruction *in
                 goto done;
             }
             info->abbrevs[info->abbrev_count++] = &a->abbrev;
+        } else if (w->held >= LLVMBC_HELD_ABBREV_LIMIT) {
+            xx_mem_free(a);
+            s = XXBYTE_STATUS_LIMIT_REACHED;
         } else if (!add_abbrev_ptr(&f->abbrevs, &f->abbrev_count, &f->abbrev_capacity, &a->abbrev)) {
             xx_mem_free(a);
             s = XXBYTE_STATUS_OUT_OF_MEMORY;
+        } else {
+            ++w->held;
         }
         goto done;
     }
