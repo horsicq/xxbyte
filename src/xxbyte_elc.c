@@ -217,7 +217,7 @@ xxbyte_status xxbyte_elc_decode_one(uint32_t mode, const uint8_t *code, size_t c
         case ELC_K_RJUMP:
             if (code_size < 2) return XXBYTE_STATUS_TRUNCATED;
             insn->size = 2;
-            add(insn, XXBYTE_OPERAND_BRANCH, 0, 0, 1, (int64_t)address + 2 + (int64_t)code[1] - 128);
+            add(insn, XXBYTE_OPERAND_BRANCH, 0, 0, 1, (int64_t)(address + 2u + (uint64_t)code[1] - 128u));
             break;
         case ELC_K_BYTE:
             if (code_size < 2) return XXBYTE_STATUS_TRUNCATED;

@@ -407,7 +407,7 @@ static size_t put_utf8(char *buffer, size_t buffer_size, size_t at, uint32_t c)
         n = 4;
     }
     for (i = 0; i < n; ++i, ++at) {
-        if (at + 1 < buffer_size) {
+        if (buffer_size > 0 && at < buffer_size - 1) {
             buffer[at] = tmp[i];
         }
     }
@@ -464,12 +464,12 @@ static size_t put_text(char *buffer, size_t buffer_size, size_t at, const uint8_
         uint8_t c = p[i];
 
         if (c < 0x80) {
-            if (at + 1 < buffer_size) {
+            if (buffer_size > 0 && at < buffer_size - 1) {
                 buffer[at] = (char)(c < 0x20 ? '?' : c);
             }
             ++at;
         } else {
-            if (at + 2 < buffer_size) {
+            if (buffer_size > 2 && at < buffer_size - 2) {
                 buffer[at] = (char)(0xC0 | (c >> 6));
                 buffer[at + 1] = (char)(0x80 | (c & 0x3F));
             }
@@ -488,7 +488,7 @@ static size_t put_str(char *buffer, size_t buffer_size, size_t at, const char *s
 static size_t put_utf8_str(char *buffer, size_t buffer_size, size_t at, const char *s)
 {
     for (; *s != '\0'; ++s, ++at) {
-        if (at + 1 < buffer_size) {
+        if (buffer_size > 0 && at < buffer_size - 1) {
             buffer[at] = *s;
         }
     }
@@ -509,7 +509,7 @@ static size_t put_id(const vba_project *pr, char *buffer, size_t buffer_size, si
 {
     int32_t index = xxbyte_vba_identifier_index(pr->mode, code);
     const char *builtin;
-    char tmp[16];
+    char tmp[16] = {0};
 
     if (index >= 0) {
         if ((size_t)index < pr->id_count) {

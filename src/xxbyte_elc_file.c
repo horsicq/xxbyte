@@ -19,6 +19,8 @@
 #define ELC_MAX_DEPTH 400u
 #define ELC_TEXT_LIMIT 160u
 #define ELC_COMMENT_COLUMN 44u
+/* nested character modifiers in one escape (\M-\C-\S-...) */
+#define ELC_MAX_ESCAPE_DEPTH 32u
 
 enum {
     N_INT = 1,
@@ -72,6 +74,7 @@ typedef struct ereader {
     eroot *roots;
     uint32_t nroots, rootcap;
     unsigned depth;
+    unsigned escape_depth;
     int oom;
     int truncated;
     int bad;
@@ -268,6 +271,19 @@ static int hexdigit(int c)
  * (backslash-newline, backslash-space in strings), 1 for a character, -1 on
  * error.
  */
+static int read_escape(ereader *r, int in_string, uint32_t *c, int *raw);
+
+/* The escape after a modifier prefix, with a nesting limit. */
+static int read_nested_escape(ereader *r, int in_string, uint32_t *c, int *raw)
+{
+    int k;
+    if (r->escape_depth >= ELC_MAX_ESCAPE_DEPTH) return -1;
+    ++r->escape_depth;
+    k = read_escape(r, in_string, c, raw);
+    --r->escape_depth;
+    return k;
+}
+
 static int read_escape(ereader *r, int in_string, uint32_t *c, int *raw)
 {
     int ch = peek(r);
@@ -302,7 +318,7 @@ static int read_escape(ereader *r, int in_string, uint32_t *c, int *raw)
                 ++r->pos;
                 if (peek(r) == '\\') {
                     ++r->pos;
-                    k = read_escape(r, in_string, c, raw);
+                    k = read_nested_escape(r, in_string, c, raw);
                     if (k <= 0) return -1;
                 } else if (peek(r) >= 0) {
                     *c = r->d[r->pos++];
@@ -336,7 +352,7 @@ static int read_escape(ereader *r, int in_string, uint32_t *c, int *raw)
             int k;
             if (peek(r) == '\\') {
                 ++r->pos;
-                k = read_escape(r, in_string, c, raw);
+                k = read_nested_escape(r, in_string, c, raw);
                 if (k <= 0) return -1;
             } else if (peek(r) >= 0) {
                 *c = r->d[r->pos++];
@@ -413,7 +429,7 @@ modifier: {
     int k;
     if (peek(r) == '\\') {
         ++r->pos;
-        k = read_escape(r, in_string, c, raw);
+        k = read_nested_escape(r, in_string, c, raw);
         return k <= 0 ? -1 : 1;
     }
     if (peek(r) < 0) {

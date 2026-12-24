@@ -413,7 +413,8 @@ static int read_type(hl_mod *m, int32_t t)
 static int read_debug(hl_mod *m, int32_t nops, int32_t *file, int32_t *line)
 {
     hl_reader *r = &m->r;
-    int32_t curfile = -1, curline = 0, i = 0;
+    int32_t curfile = -1, i = 0;
+    uint32_t curline = 0; /* wraps on hostile input instead of overflowing */
     while (i < nops) {
         uint32_t c = rb(r);
         if (r->error) return 0;
@@ -426,20 +427,20 @@ static int read_debug(hl_mod *m, int32_t nops, int32_t *file, int32_t *line)
             if (i + count > nops) r->error = XXBYTE_STATUS_INVALID_INSTRUCTION;
             while (count-- > 0 && !r->error) {
                 file[i] = curfile;
-                line[i] = curline;
+                line[i] = (int32_t)curline;
                 ++i;
             }
-            curline += delta;
+            curline += (uint32_t)delta;
         } else if (c & 4u) {
-            curline += (int32_t)(c >> 3);
+            curline += c >> 3;
             file[i] = curfile;
-            line[i] = curline;
+            line[i] = (int32_t)curline;
             ++i;
         } else {
             uint32_t b2 = rb(r), b3 = rb(r);
-            curline = (int32_t)((c >> 3) | b2 << 5 | b3 << 13);
+            curline = (c >> 3) | b2 << 5 | b3 << 13;
             file[i] = curfile;
-            line[i] = curline;
+            line[i] = (int32_t)curline;
             ++i;
         }
         if (r->error) return 0;

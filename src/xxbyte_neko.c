@@ -249,6 +249,7 @@ static int neko_format_operands(const xxbyte_instruction *insn, xxbyte_fmt *fmt)
 {
     const xxbyte_operand *op;
     uint32_t i;
+    size_t pos;
     if (!insn->operand_count) return 1;
     op = &insn->operands[0];
     if (!xxbyte_fmt_char(fmt, ' ')) return 0;
@@ -260,10 +261,14 @@ static int neko_format_operands(const xxbyte_instruction *insn, xxbyte_fmt *fmt)
     if (!put_param(fmt, insn->opcode, (int32_t)op->value, op->size, (op->flags & XXBYTE_NEKO_OPERAND_FLAG_JUMP) != 0)) return 0;
     if (!insn->table_count) return 1;
     if (!xxbyte_fmt_str(fmt, " [")) return 0;
+    /* one pass over the table (xxbyte_neko_table_entry per entry would be quadratic) */
+    pos = insn->table_offset;
     for (i = 0; i < insn->table_count; ++i) {
+        uint32_t jop, w;
+        int jhas;
         int32_t off;
-        uint32_t w;
-        if (xxbyte_neko_table_entry(insn, i, &off, &w) != XXBYTE_STATUS_OK) return 0;
+        if (!insn->code || pos > insn->size || xxbyte_neko_read_op(insn->code + pos, insn->size - pos, &jop, &jhas, &off, &w) != XXBYTE_STATUS_OK) return 0;
+        pos += 1u + w;
         if ((i && !xxbyte_fmt_str(fmt, ", ")) || !put_param(fmt, NEKO_OP_JUMP, off, w, 1)) return 0;
     }
     return xxbyte_fmt_char(fmt, ']');

@@ -261,10 +261,17 @@ static xxbyte_status list_code(neko_mod *m, uint32_t listing_flags)
             else if (op->type == XXBYTE_OPERAND_INDEX && op->kind == XXBYTE_INDEX_GLOBAL && (uint32_t)v < m->nglobals) put_global(m, (uint32_t)v);
             else if (op->type == XXBYTE_OPERAND_INDEX && (op->kind == XXBYTE_NEKO_INDEX_FIELD || op->kind == XXBYTE_NEKO_INDEX_BUILTIN))
                 put_hash_name(m, v, op->kind == XXBYTE_NEKO_INDEX_BUILTIN);
-            for (k = 0; k < insn.table_count; ++k) {
-                int32_t off = 0;
-                xxbyte_neko_table_entry(&insn, k, &off, NULL);
-                xx_buf_appendf(out, "%s%u: @%lld", k ? ", " : "", (unsigned)k, (long long)word + 2 + 2 * (long long)k + off);
+            {
+                /* one pass over the table (xxbyte_neko_table_entry per entry would be quadratic) */
+                size_t tpos = insn.table_offset;
+                for (k = 0; k < insn.table_count; ++k) {
+                    uint32_t jop = 0, jw = 0;
+                    int jhas = 0;
+                    int32_t off = 0;
+                    if (tpos > insn.size || xxbyte_neko_read_op(insn.code + tpos, insn.size - tpos, &jop, &jhas, &off, &jw) != XXBYTE_STATUS_OK) break;
+                    tpos += 1u + jw;
+                    xx_buf_appendf(out, "%s%u: @%lld", k ? ", " : "", (unsigned)k, (long long)word + 2 + 2 * (long long)k + off);
+                }
             }
         }
         if (m->pos_file && m->pos_file[word] < m->nfiles) {

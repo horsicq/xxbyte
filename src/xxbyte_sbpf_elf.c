@@ -790,6 +790,9 @@ static int sb_debug_labels(sb_ctx *c, const elf_file *e, uint64_t vaddr)
     int have_strtab = 0;
     uint64_t i;
 
+    memset(&symtab, 0, sizeof(symtab));
+    memset(&strtab, 0, sizeof(strtab));
+
     if (shoff > UINT64_MAX - 64u * shnum) {
         return 1;
     }

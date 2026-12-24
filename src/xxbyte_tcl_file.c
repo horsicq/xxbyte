@@ -14,6 +14,15 @@
 #if XXBYTE_USE_TCL
 
 #define TCL_SOURCE_LIMIT 55u
+/*
+ * The listing prints an aux item at every instruction that names it, as
+ * the disassembler does. Tcl's compiler names one at most twice
+ * (foreach_start/step, dictUpdateStart/End), but a damaged unit can name a
+ * large one from every instruction: so a unit prints at most this many
+ * times its aux elements (plus a floor), then "..." in place of an item.
+ */
+#define TCL_AUX_PRINT_FACTOR 4u
+#define TCL_AUX_PRINT_MIN 4096u
 
 typedef struct tcl_block {
     struct tcl_block *next;
@@ -314,7 +323,8 @@ xxbyte_status xxbyte_tcl_parse_file(const uint8_t *data, size_t size, xxbyte_tcl
     r.p = data + 12;
     r.left = size - 12;
     r.file = file;
-    file->unit_count = rd_count(&r, 4);
+    /* a unit takes at least its u32 size and 48 bytes (11 u32 fields, 4 header bytes) */
+    file->unit_count = rd_count(&r, 52);
     file->units = (xxbyte_tcl_unit *)file_alloc(&r, file->unit_count, sizeof(xxbyte_tcl_unit));
     for (i = 0; i < file->unit_count && !r.oom; ++i) {
         uint32_t unit_size = rd_u32(&r);
@@ -377,13 +387,32 @@ static int put_local(xx_buf_t *out, uint32_t slot)
     return xx_buf_append_str(out, "%v") && xx_buf_appendf(out, "%u", (unsigned)slot);
 }
 
-static int list_aux(xx_buf_t *out, uint32_t mode, const xxbyte_tcl_aux *aux, uint32_t pc)
+/* Elements of an aux item, for the print budget. */
+static size_t aux_elements(const xxbyte_tcl_aux *aux)
+{
+    size_t n = aux->count;
+    uint32_t i;
+
+    if (aux->type == XXBYTE_TCL_AUX_FOREACH) {
+        for (i = 0; i < aux->count; ++i) {
+            n += aux->list_sizes[i];
+        }
+    }
+    return n + 1u;
+}
+
+static int list_aux(xx_buf_t *out, uint32_t mode, const xxbyte_tcl_aux *aux, uint32_t pc, size_t *budget)
 {
     uint32_t i, j, at = 0;
+    size_t elements = aux_elements(aux);
 
     if (!xx_buf_append_str(out, "\t\t[")) {
         return 0;
     }
+    if (elements > *budget) {
+        return xx_buf_append_str(out, "...]\n") ? 1 : 0;
+    }
+    *budget -= elements;
     switch (aux->type) {
         case XXBYTE_TCL_AUX_JUMPTABLE:
             for (i = 0; i < aux->count; ++i) {
@@ -455,7 +484,7 @@ static int command_header(xx_buf_t *out, uint32_t mode, const xxbyte_tcl_unit *u
 xxbyte_status xxbyte_tcl_list_unit(uint32_t mode, const xxbyte_tcl_unit *unit, const uint8_t *code, size_t code_size, xx_buf_t *out)
 {
     uint32_t i, args = 0, next_command = 0;
-    size_t pc = 0, source_bytes;
+    size_t pc = 0, source_bytes, aux_budget = 0;
 
     if (unit == NULL || out == NULL || (code == NULL && code_size != 0)) {
         return XXBYTE_STATUS_INVALID_ARGUMENT;
@@ -464,6 +493,11 @@ xxbyte_status xxbyte_tcl_list_unit(uint32_t mode, const xxbyte_tcl_unit *unit, c
         return XXBYTE_STATUS_UNSUPPORTED_MODE;
     }
     source_bytes = xxbyte_tcl_internal_length(mode, unit->source.data, unit->source.size);
+    for (i = 0; i < unit->context.aux_count; ++i) {
+        size_t n = aux_elements(&unit->context.aux[i]);
+        aux_budget = n > (SIZE_MAX - aux_budget) / TCL_AUX_PRINT_FACTOR ? SIZE_MAX : aux_budget + n * TCL_AUX_PRINT_FACTOR;
+    }
+    aux_budget = aux_budget > SIZE_MAX - TCL_AUX_PRINT_MIN ? SIZE_MAX : aux_budget + TCL_AUX_PRINT_MIN;
     xx_buf_appendf(out, "ByteCode %s ", unit_kind_name(unit->kind));
     xxbyte_tcl_print_source(out, mode, unit->name.data, unit->name.size, unit->name.size + 64u, 0);
     xx_buf_appendf(out, ", Tcl %s\n  Source ", xxbyte_tcl_mode_name(mode));
@@ -550,7 +584,7 @@ xxbyte_status xxbyte_tcl_list_unit(uint32_t mode, const xxbyte_tcl_unit *unit, c
         }
         for (i = 0; i < insn.operand_count; ++i) {
             if (insn.operands[i].type == XXBYTE_OPERAND_INDEX && insn.operands[i].kind == XXBYTE_TCL_INDEX_AUX &&
-                !list_aux(out, mode, &unit->context.aux[insn.operands[i].value], (uint32_t)pc)) {
+                !list_aux(out, mode, &unit->context.aux[insn.operands[i].value], (uint32_t)pc, &aux_budget)) {
                 return XXBYTE_STATUS_OUT_OF_MEMORY;
             }
         }
