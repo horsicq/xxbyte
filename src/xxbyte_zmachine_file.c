@@ -457,7 +457,7 @@ xxbyte_status xxbyte_zmachine_list_file(uint32_t mode, const uint8_t *data, size
         while (next + al < f.size && !f.known[next] && f.data[next] == 0 && f.data[next + 1] == 0 && zm_routine(&f, next, &code, &end, 1, 0) != 1) next += al;
         if (next < f.size && !f.known[next] && zm_routine(&f, next, &code, &end, 1, 0) == 1 && !zm_add(&f, next)) goto oom;
     }
-    qsort(f.starts, f.count, sizeof(uint32_t), cmp_u32);
+    if (f.count) qsort(f.starts, f.count, sizeof(uint32_t), cmp_u32);
     if (main_code) {
         /* a version 1-5 main routine without a header byte: list from the PC */
         uint32_t pc = main_code, max_target = 0;

@@ -7,7 +7,11 @@
  * abbreviations are the BLOCKINFO ones for its id at the time it is
  * entered, then its own; inside a BLOCKINFO block DEFINE_ABBREV goes to the
  * block named by the last SETBID, and BLOCKNAME / SETRECORDNAME name blocks
- * and records (the first name given for a record wins).
+ * and records (the first name given for a record wins). Each BLOCKINFO
+ * block builds a new set that replaces the previous one when the block
+ * ends (llvm-cat -b output has one per module; llvm-bcanalyzer-21 forgets
+ * the first block's abbreviations and names): blocks entered before keep
+ * the abbreviations they inherited.
  */
 
 #include "xxbyte_llvmbc_internal.h"
@@ -18,6 +22,7 @@
 
 #include <xxfclib/memory/xx_memory.h>
 
+#include <stdio.h>
 #include <string.h>
 
 typedef struct llvmbc_owned_abbrev {
@@ -56,8 +61,16 @@ struct xxbyte_llvmbc_walker {
     xxbyte_status error;
     llvmbc_frame *frames; /* frames[0] is the top level */
     uint32_t depth, frame_capacity;
-    llvmbc_info *infos;
+    llvmbc_info *infos; /* the BLOCKINFO set in effect */
     uint32_t info_count, info_capacity;
+    llvmbc_info *next_infos; /* the set the open BLOCKINFO block builds */
+    uint32_t next_count, next_capacity;
+    int building;
+    struct llvmbc_retired {
+        llvmbc_info *infos;
+        uint32_t count;
+    } *retired; /* replaced sets: open blocks may still use their abbreviations */
+    uint32_t retired_count, retired_capacity;
     xxbyte_llvmbc_state state;
 };
 
@@ -92,19 +105,41 @@ static llvmbc_info *find_info(const xxbyte_llvmbc_walker *w, uint32_t block_id)
     return NULL;
 }
 
+/* The entry for block_id in the set the open BLOCKINFO block builds. */
 static llvmbc_info *get_info(xxbyte_llvmbc_walker *w, uint32_t block_id)
 {
-    llvmbc_info *info = find_info(w, block_id);
-    if (info != NULL) {
-        return info;
+    llvmbc_info *info;
+    uint32_t i;
+    for (i = 0; i < w->next_count; ++i) {
+        if (w->next_infos[i].block_id == block_id) {
+            return &w->next_infos[i];
+        }
     }
-    if (!grow((void **)&w->infos, &w->info_capacity, w->info_count, sizeof(llvmbc_info))) {
+    if (!grow((void **)&w->next_infos, &w->next_capacity, w->next_count, sizeof(llvmbc_info))) {
         return NULL;
     }
-    info = &w->infos[w->info_count++];
+    info = &w->next_infos[w->next_count++];
     memset(info, 0, sizeof(*info));
     info->block_id = block_id;
     return info;
+}
+
+static void free_infos(llvmbc_info *infos, uint32_t count)
+{
+    uint32_t i, j;
+    for (i = 0; i < count; ++i) {
+        llvmbc_info *info = &infos[i];
+        for (j = 0; j < info->abbrev_count; ++j) {
+            xx_mem_free(info->abbrevs[j]);
+        }
+        for (j = 0; j < info->record_count; ++j) {
+            xx_mem_free(info->records[j].name);
+        }
+        xx_mem_free(info->abbrevs);
+        xx_mem_free(info->records);
+        xx_mem_free(info->name);
+    }
+    xx_mem_free(infos);
 }
 
 static void sync_state(xxbyte_llvmbc_walker *w)
@@ -178,19 +213,12 @@ void xxbyte_llvmbc_walker_free(xxbyte_llvmbc_walker *w)
         free_frame(&w->frames[i]);
     }
     xx_mem_free(w->frames);
-    for (i = 0; i < w->info_count; ++i) {
-        llvmbc_info *info = &w->infos[i];
-        for (j = 0; j < info->abbrev_count; ++j) {
-            xx_mem_free(info->abbrevs[j]);
-        }
-        for (j = 0; j < info->record_count; ++j) {
-            xx_mem_free(info->records[j].name);
-        }
-        xx_mem_free(info->abbrevs);
-        xx_mem_free(info->records);
-        xx_mem_free(info->name);
+    free_infos(w->infos, w->info_count);
+    free_infos(w->next_infos, w->next_count);
+    for (j = 0; j < w->retired_count; ++j) {
+        free_infos(w->retired[j].infos, w->retired[j].count);
     }
-    xx_mem_free(w->infos);
+    xx_mem_free(w->retired);
     xx_mem_free(w);
 }
 
@@ -305,9 +333,31 @@ static xxbyte_status apply(xxbyte_llvmbc_walker *w, const xxbyte_instruction *in
         }
         nf->inherited = nf->abbrev_count;
         ++w->depth;
+        if (id == 0) {
+            /* a BLOCKINFO block starts a new set */
+            free_infos(w->next_infos, w->next_count);
+            w->next_infos = NULL;
+            w->next_count = w->next_capacity = 0;
+            w->building = 1;
+        }
         return XXBYTE_STATUS_OK;
     }
     if (insn->id == XXBYTE_LLVMBC_ID_END_BLOCK) {
+        if (f->block_id == 0 && w->building) {
+            /* the new set replaces the old one, which open blocks may use */
+            if (!grow((void **)&w->retired, &w->retired_capacity, w->retired_count, sizeof(*w->retired))) {
+                return fail(w, XXBYTE_STATUS_OUT_OF_MEMORY);
+            }
+            w->retired[w->retired_count].infos = w->infos;
+            w->retired[w->retired_count].count = w->info_count;
+            ++w->retired_count;
+            w->infos = w->next_infos;
+            w->info_count = w->next_count;
+            w->info_capacity = w->next_capacity;
+            w->next_infos = NULL;
+            w->next_count = w->next_capacity = 0;
+            w->building = 0;
+        }
         free_frame(f);
         --w->depth;
         return XXBYTE_STATUS_OK;
@@ -556,23 +606,35 @@ size_t xxbyte_llvmbc_walker_resolver(void *context, const xxbyte_instruction *in
         return 0;
     }
     op = &insn->operands[operand_index];
-    if (op->type != XXBYTE_OPERAND_INDEX) {
+    if (op->type != XXBYTE_OPERAND_INDEX || (op->kind != XXBYTE_LLVMBC_INDEX_BLOCK && op->kind != XXBYTE_LLVMBC_INDEX_RECORD)) {
         return 0;
     }
     if (op->kind == XXBYTE_LLVMBC_INDEX_BLOCK && (uint64_t)op->value <= 0xFFFFFFFFu) {
         uint32_t id;
         name = xxbyte_llvmbc_walker_block_name(w, (uint32_t)op->value);
         if (!printable_name(name) || !lookup_block(w, name, &id) || id != (uint32_t)op->value) {
-            return 0;
+            name = NULL;
         }
     } else if (op->kind == XXBYTE_LLVMBC_INDEX_RECORD && op->extra <= 0xFFFFFFFFu) {
         uint64_t code;
         name = xxbyte_llvmbc_walker_record_name(w, (uint32_t)op->extra, (uint64_t)op->value);
         if (!printable_name(name) || !lookup_record(w, (uint32_t)op->extra, name, &code) || code != (uint64_t)op->value) {
-            return 0;
+            name = NULL;
         }
-    } else {
-        return 0;
+    }
+    if (name == NULL) {
+        /* no name that reads back as this id (hidden by a BLOCKINFO name,
+         * not an identifier, or not unique): the number, not the built-in
+         * name the plain formatter would fall back to */
+        char number[24];
+        int len = snprintf(number, sizeof(number), "%llu", (unsigned long long)(uint64_t)op->value);
+        n = len > 0 ? (size_t)len : 0u;
+        if (buffer_size != 0) {
+            size_t copy = n < buffer_size ? n : buffer_size - 1u;
+            memcpy(buffer, number, copy);
+            buffer[copy] = 0;
+        }
+        return n;
     }
     n = strlen(name);
     if (buffer_size != 0) {

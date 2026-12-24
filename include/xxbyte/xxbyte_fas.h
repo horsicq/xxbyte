@@ -169,7 +169,8 @@ XXBYTE_API xxbyte_status xxbyte_fas_mode_from_name(const char *name, uint32_t *m
  * Container listing. xxbyte_disasm_file(XXBYTE_FAMILY_FAS, ...) lists
  *   - a FAS file: the header, both streams (decrypted for FAS4) with every
  *     instruction's stream offset, bytes and text, and comments: the
- *     reconstructed vars-table entry of every v operand (heuristic: the
+ *     control flow of the instruction ("call", "return", "jump",
+ *     "branch"), the reconstructed vars-table entry of every v operand (heuristic: the
  *     n-th literal of the resource stream is v<n>), branch and entry
  *     targets, function starts (entry opcodes and defun targets), and
  *     triage tags for symbols and strings: [exec] [file] [registry] [com]

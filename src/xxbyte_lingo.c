@@ -94,6 +94,7 @@ uint32_t xxbyte_lingo_default_width(uint32_t op, int64_t value)
     if (op < 0x40u || op >= 0x80u || (!fits(op, 4, value) && !fits(op, 2, value))) return 0;
     if (op == XXBYTE_LINGO_JMP || op == XXBYTE_LINGO_JMPIFZ) return fits(op, 2, value) ? 2 : 4;
     if (op == XXBYTE_LINGO_PUSHFLOAT32) return 4;
+    if (op == 0x40u) return fits(op, 2, value) ? 2 : 4; /* the 1-byte form prints without its operand */
     if (fits(op, 1, value)) return 1;
     return fits(op, 2, value) ? 2 : 4;
 }

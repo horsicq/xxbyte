@@ -192,8 +192,17 @@ size_t xxbyte_cff_format_fixed(int32_t fixed, char *buffer, size_t buffer_size)
             text[n++] = '-';
         }
         if ((a & 0xFFFFu) == 0) {
-            /* fontTools: an integer lies between value -/+ half a step */
-            n += exact_fixed(a >> 16, 1, 0, text + n);
+            /* an integer: its digits and ".0" */
+            uint64_t whole = a >> 16;
+            char tmp[24];
+            size_t k = 0;
+            do {
+                tmp[k++] = (char)('0' + whole % 10);
+                whole /= 10;
+            } while (whole);
+            while (k) {
+                text[n++] = tmp[--k];
+            }
             memcpy(text + n, ".0", 3);
             n += 2;
         } else {

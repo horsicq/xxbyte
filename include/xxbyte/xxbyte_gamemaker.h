@@ -45,7 +45,8 @@ extern "C" {
  *   pushloc ...    instance "self" "other" "all" "noone" "global"
  *                  "builtin" "local" "stacktop" "arg" "static" or a number,
  *                  nothing (and no ".") for 0; pop with a type1 other than
- *                  Variable prints no instance; vartype "[array]"
+ *                  Variable prints no instance, pop.v with vartype
+ *                  [instance] prints it as a number; vartype "[array]"
  *                  "[stacktop]" "[instance]" "[arraypushaf]" "[arraypopaf]"
  *                  or "[N]" followed by the variable's own instance type
  *                  and "." ("undefined." for 0), nothing for a normal
@@ -59,30 +60,33 @@ extern "C" {
  *   push.e         the signed 16-bit field
  *   push.s         the string, quoted, '"' '\' CR LF escaped, then "@index"
  *   push.f, .b ... no operand word (UTMT reads none)
- *   b bt bf        the branch target; pushenv, popenv the same, and
- *   pushenv popenv "<drop>" for the field value 0xF00000. The offset is in
- *                  words: the low 24 bits, sign-extended from bit 22
- *                  (bit 23 is kept as a value bit, as UTMT reads it)
+ *   b bt bf        the branch target, or "<drop>" for the offset -0x100000
+ *   pushenv popenv (the field 0xF00000; in 15+ also 0x700000). The offset
+ *                  is in words, the low 24 bits: 24-bit signed in versions
+ *                  13/14; in 15+ sign-extended from bit 22, bit 23 kept as
+ *                  a value bit of a positive offset (as UTMT reads it)
  *   call           function "(argc=" count ")", the count unsigned 16-bit
  *   callv          the low byte of the 16-bit field
  *   chkindex ...   nothing, or the Int32 operand (version 17)
  *
  * Without a decode context (xxbyte_decode), xxbyte prints a lossless text
  * that xxasm assembles back to the same bytes:
- *   - variable and function references show the reference word's chain
- *     field (the offset to the next use, or the name's string index in
- *     the last use) as "#N": "push.v self.#16", "pop.v.v global.[array]#0",
+ *   - variable references show the reference word's chain field (the
+ *     low 27 bits: the offset to the next use, or the name's string index
+ *     in the last use) as "#N" after the vartype: "push.v self.#16",
+ *     "pop.v.v global.[array]#0"; function references the whole word:
  *     "call.i #12(argc=2)"; pop with a non-Variable type1 keeps its
  *     instance ("pop.i.v self.#8");
  *   - strings are "@index" ("push.s @3");
- *   - branches are the signed word offset ("b +3", "bf -12", "b +0");
+ *   - branches are the signed word offset ("b +3", "bf -12", "b +0"),
+ *     or "<drop>";
  *   - a double that is a NaN other than 0xFFF8000000000000 prints its
  *     bits, "#0x7FF8000000000001";
  *   - push.f, push.b etc. print no trailing blank;
  *   - break codes UTMT does not name print as "break.T N";
  *   - a word with bits the text does not show (a nonzero 16-bit field of
  *     conv, a type2 of push, an alias opcode of version 13/14, bit 23 of a
- *     negative branch offset, ...) gets " {0xWWWWWWWW}", the whole word.
+ *     negative branch offset in 15+, ...) gets " {0xWWWWWWWW}", the whole word.
  * With a decode context (xxbyte_decode_ex) the text is UTMT's line:
  * names, string text, the trailing blank of "push.f ", no "{...}" - except
  * that branches still print the word offset (the listing prints labels).
@@ -284,12 +288,18 @@ XXBYTE_API const xxbyte_gamemaker_context *xxbyte_gamemaker_file_context(const x
  * Lists code entry index as UTMT's disassembler prints it: the
  * ".localvar N name" lines (or the "; WARNING: Missing code locals" line)
  * and a blank line in versions 15+, then the instructions in blocks, a
- * block starting at offset 0, at every branch target, after b/bt/bf/
- * pushenv/ret/exit and at every child function (the child's
- * "> name (locals=N, argc=N)" line first), each block under ":[n]" (blocks
- * numbered by address, unsigned, including targets outside the code),
- * branch targets printed as "[n]" and the end of the code as "[end]"; a
- * child entry lists no instructions. Code that does not decode is listed
+ * block starting at offset 0, at every branch target (also the <drop>
+ * target of b/bt/bf/pushenv), after b/bt/bf/pushenv/ret/exit, each block
+ * under ":[n]" after a blank line (blocks numbered by address, unsigned,
+ * including targets outside the code), branch targets printed as "[n]",
+ * a target equal to the code length in words as "[end]". Addresses are
+ * UTMT's: it counts two words for push.f, push.b and the pushes of types
+ * 7..14 although it reads one. A child function (2.3) starting at an
+ * instruction gets a blank line and "> name (locals=N, argc=N)" before
+ * it (argc: the low 15 bits of the arguments field; before its ":[n]",
+ * without a second blank line); a child entry lists no instructions. An
+ * entry without code locals whose arguments field has bit 15 set gets no
+ * WARNING line (and no blank line), as in UTMT. Code that does not decode is listed
  * as "; invalid 0xWWWWWWWW" lines. With listing_flags without
  * XXBYTE_LISTING_NO_ADDRESS / _NO_BYTES each instruction line starts with
  * its offset in the code and its words.

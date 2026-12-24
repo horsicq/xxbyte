@@ -118,13 +118,23 @@ uint32_t xxbyte_gamemaker_lookup(uint32_t mode, uint32_t op, uint32_t *shape, ui
     return 0;
 }
 
-int32_t xxbyte_gamemaker_branch_offset(uint32_t word)
+int32_t xxbyte_gamemaker_branch_offset(uint32_t mode, uint32_t word)
 {
     uint32_t low = word & 0xFFFFFFu;
+    if (mode <= XXBYTE_GAMEMAKER_MODE_BC14) {
+        /* versions 13/14: a 24-bit signed offset */
+        return (int32_t)((low & 0x800000u) != 0 ? low | 0xFF000000u : low);
+    }
+    /* 15+: sign bit 22; bit 23 adds 2^23 to a positive offset */
     if ((low & 0x400000u) != 0) {
         low |= 0xFF800000u;
     }
     return (int32_t)low;
+}
+
+int xxbyte_gamemaker_branch_is_drop(uint32_t mode, uint32_t word)
+{
+    return xxbyte_gamemaker_branch_offset(mode, word) == GM_DROP_OFFSET;
 }
 
 static uint32_t le32(const uint8_t *p)
@@ -300,10 +310,10 @@ xxbyte_status xxbyte_gamemaker_decode_insn(uint32_t mode, const xxbyte_gamemaker
             add(insn, XXBYTE_OPERAND_IMMEDIATE, 0, XXBYTE_GAMEMAKER_OPERAND_FLAG_ARGC, 2, (int64_t)v16, 0);
             break;
         case GM_SHAPE_BRANCH:
-            if ((word & 0xFFFFFFu) == GM_DROP) {
+            if (xxbyte_gamemaker_branch_is_drop(mode, word)) {
                 add(insn, XXBYTE_OPERAND_IMMEDIATE, 0, XXBYTE_GAMEMAKER_OPERAND_FLAG_DROP, 3, (int64_t)GM_DROP, 0);
             } else {
-                int32_t offset = xxbyte_gamemaker_branch_offset(word);
+                int32_t offset = xxbyte_gamemaker_branch_offset(mode, word);
                 add(insn, XXBYTE_OPERAND_BRANCH, 0, XXBYTE_OPERAND_FLAG_SIGNED, 3, (int64_t)(address + (uint64_t)((int64_t)offset * 4)),
                     (uint64_t)(int64_t)offset);
             }
@@ -379,8 +389,10 @@ uint32_t xxbyte_gamemaker_canonical(const xxbyte_instruction *insn)
         case GM_SHAPE_CALL: return cop | (word & 0x000F0000u) | v16;
         case GM_SHAPE_BRANCH: {
             uint32_t low = word & 0xFFFFFFu;
-            if (low != GM_DROP && (low & 0x400000u) != 0) {
-                low &= 0x7FFFFFu;
+            if (xxbyte_gamemaker_branch_is_drop(mode, word)) {
+                low = GM_DROP;
+            } else if (mode >= XXBYTE_GAMEMAKER_MODE_BC15 && (low & 0x400000u) != 0) {
+                low &= 0x7FFFFFu; /* bit 23 of a negative offset is not read */
             }
             return cop | low;
         }
@@ -570,8 +582,12 @@ static int put_variable(xx_buf_t *out, const xxbyte_instruction *insn, const xxb
     uint32_t raw = (uint32_t)ref->extra;
     uint32_t vartype = (raw >> 24) & 0xF8u;
     int resolved = (ref->flags & XXBYTE_GAMEMAKER_OPERAND_FLAG_RESOLVED) != 0 && context != NULL && (uint64_t)ref->value < context->variable_count;
-    (void)insn;
-    if (instance != NULL && !put_instance(out, (int32_t)instance->value, 0)) {
+    if (utmt && instance != NULL && insn->id == XXBYTE_GAMEMAKER_ID_POP && vartype == 0xE0u) {
+        /* UTMT prints the instance of pop [instance] as a number */
+        if (instance->value != 0 && !xx_buf_appendf(out, "%d.", (int)instance->value)) {
+            return 0;
+        }
+    } else if (instance != NULL && !put_instance(out, (int32_t)instance->value, 0)) {
         return 0;
     }
     if (vartype != 0xA0u) {
@@ -686,7 +702,8 @@ int xxbyte_gamemaker_format_body(const xxbyte_instruction *insn, xxbyte_fmt *fmt
             if (utmt && context != NULL && (ops[1].flags & XXBYTE_GAMEMAKER_OPERAND_FLAG_RESOLVED) != 0 && (uint64_t)ops[1].value < context->function_count) {
                 xx_buf_append(out, context->functions[ops[1].value].data, context->functions[ops[1].value].size);
             } else {
-                xx_buf_appendf(out, "#%u", (unsigned)((uint32_t)ops[1].extra & 0x07FFFFFFu));
+                /* lossless: the whole reference word */
+                xx_buf_appendf(out, "#%u", (unsigned)((uint32_t)ops[1].extra & (utmt ? 0x07FFFFFFu : 0xFFFFFFFFu)));
             }
             xx_buf_appendf(out, "(argc=%u)", (unsigned)ops[2].value);
             break;

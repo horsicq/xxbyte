@@ -98,7 +98,9 @@ XXBYTE_API xxbyte_status xxbyte_cff_parse_fixed(const char *text, int32_t *fixed
  * num_regions regions (the vsindex operator cannot change it here).
  * Subroutines are not followed: a call only takes its number off the
  * stack. After an undefined operator, or a token that does not decode,
- * the rest is listed with masks of no bytes.
+ * the rest is listed with masks of no bytes. A "12 N" escape that the mode
+ * does not have is one "db 0x0C, 0xNN" line (xxbyte_disasm_buf lists its
+ * two bytes one by one).
  */
 XXBYTE_API xxbyte_status xxbyte_cff_list_charstring(uint32_t mode, const uint8_t *code, size_t code_size, uint32_t num_regions, uint32_t listing_flags,
                                                     xx_buf_t *out);
@@ -119,14 +121,21 @@ XXBYTE_API xxbyte_status xxbyte_cff_list_charstring(uint32_t mode, const uint8_t
  * comes from the table (XXBYTE_MODE_AUTO), or a given mode must match it.
  * Hint masks are sized by running the charstrings as fontTools'
  * decompiler does: glyphs in order, calls followed (subroutine bias,
- * Python-style negative indexes, at most 64 nested calls), blend and
+ * Python-style negative indexes, at most 64 nested calls; a run stops
+ * after 2^20 tokens, and the runs of one font after 2^26 in all), blend and
  * vsindex with the region counts of the CFF2 variation store; a
- * subroutine keeps the masks of its first run, and one that no glyph calls
- * is run on its own (global ones with the Private DICT of font dict 0)
- * when it is listed. A charstring that this cannot run (a call with a bad
- * number, an arithmetic operator, a mask past the end) is listed from
- * where the run stopped with masks of no bytes. Type 1 charstrings
- * (CharstringType 1) and WOFF 2.0 are not read.
+ * subroutine keeps the masks of its first complete run (a later run that
+ * needs masks of another length stops there, as fontTools' check does),
+ * and one that no glyph calls is run on its own (global ones with the
+ * Private DICT of font dict 0) when it is listed. A charstring that this
+ * cannot run (a call with a bad number, an arithmetic operator, a mask
+ * past the end) gets a "; run stopped at OFFSET: reason" line and is
+ * listed with masks of no bytes from where the run stopped. In an sfnt
+ * file each font starts with "; sfnt font N: 'CFF ' table, SIZE bytes"
+ * (or a line saying it has no CFF table). As in xxbyte_cff_list_charstring,
+ * a "12 N" escape the mode does not have is one "db 0x0C, 0xNN" line.
+ * Type 1 charstrings (CharstringType 1) and WOFF 2.0 are not read
+ * (WOFF 2.0, and data that is neither, is XXBYTE_STATUS_UNSUPPORTED_FORMAT).
  */
 
 #ifdef __cplusplus

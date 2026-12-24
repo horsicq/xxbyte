@@ -198,9 +198,10 @@ XXBYTE_API xxbyte_status xxbyte_zmachine_decode_text(const uint8_t *data, size_t
  * story file or the ZCOD chunk of a Blorb file (IFRS form): the header, the
  * routines found from the initial PC, from constant call operands and by
  * scanning high memory at the routine alignment of the version, each with
- * its locals and decoded instructions (text instructions with the text
- * the story decodes to, as a comment, when it differs from the printed
- * form). XXBYTE_MODE_AUTO takes the version from the header; an explicit
+ * its locals and decoded instructions; text instructions and print_paddr
+ * get the text the story decodes to (with its abbreviations, alphabet and
+ * Unicode tables) as a comment, constant calls the routine address.
+ * XXBYTE_MODE_AUTO takes the version from the header; an explicit
  * mode overrides it.
  */
 

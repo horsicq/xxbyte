@@ -19,7 +19,8 @@
 #define GM_SHAPE_BRANCH 9u
 #define GM_SHAPE_BREAK 10u
 
-#define GM_DROP 0xF00000u /* the branch field of pushenv/popenv <drop> */
+#define GM_DROP 0xF00000u        /* the branch field of <drop> */
+#define GM_DROP_OFFSET (-0x100000) /* a branch with this offset prints <drop> */
 
 int xxbyte_gamemaker_mode_ok(uint32_t mode);
 /* The id and shape of opcode op in mode (0 if undefined); *comparison gets
@@ -28,8 +29,12 @@ uint32_t xxbyte_gamemaker_lookup(uint32_t mode, uint32_t op, uint32_t *shape, ui
 uint32_t xxbyte_gamemaker_shape(uint32_t id);
 /* The word the text of insn stands for (hidden fields zero, canonical opcode). */
 uint32_t xxbyte_gamemaker_canonical(const xxbyte_instruction *insn);
-/* The branch offset (words) of a branch word, as UTMT reads the low 24 bits. */
-int32_t xxbyte_gamemaker_branch_offset(uint32_t word);
+/* The branch offset (words) of a branch word, as UTMT reads the low 24 bits:
+ * 24-bit signed in versions 13/14; 15+ sign-extend from bit 22 and keep
+ * bit 23 of a positive offset as a value bit. */
+int32_t xxbyte_gamemaker_branch_offset(uint32_t mode, uint32_t word);
+/* The offset is -0x100000, which UTMT prints as "<drop>" (any branch). */
+int xxbyte_gamemaker_branch_is_drop(uint32_t mode, uint32_t word);
 
 /* Decodes one instruction (mode checked). */
 xxbyte_status xxbyte_gamemaker_decode_insn(uint32_t mode, const xxbyte_gamemaker_context *context, const uint8_t *code, size_t size, uint64_t address,

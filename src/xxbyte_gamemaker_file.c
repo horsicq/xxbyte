@@ -372,7 +372,10 @@ xxbyte_status xxbyte_gamemaker_parse_file(const uint8_t *data, size_t size, xxby
                 c->address = (uint64_t)((int64_t)p + 12 + relative);
                 c->offset = rd32(data, size, (size_t)p + 16, &bad);
                 for (k = 0; k < i; ++k) {
-                    if (f->codes[k].parent < 0 && f->codes[k].address == c->address) {
+                    /* an entry sharing the code of an earlier one is its child (2.3
+                     * child function; UTMT does this in every version 15+); an
+                     * empty entry is nobody's parent */
+                    if (f->codes[k].parent < 0 && f->codes[k].size != 0 && f->codes[k].address == c->address) {
                         c->parent = (int32_t)k;
                         c->size = f->codes[k].size;
                         break;
@@ -470,11 +473,27 @@ const xxbyte_gamemaker_context *xxbyte_gamemaker_file_context(const xxbyte_gamem
 /* ---- listing ---- */
 
 typedef struct gm_listing {
-    uint32_t *blocks; /* sorted, unique, in words from the code start */
+    uint32_t *blocks; /* sorted, unique, in UTMT words from the code start */
     uint32_t block_count;
-    uint64_t base;  /* file offset of the code */
-    uint32_t words; /* code length in words */
+    uint64_t base;    /* file offset of the code */
+    uint32_t words;   /* code length in words */
+    uint32_t current; /* UTMT address of the instruction being printed */
 } gm_listing;
+
+/*
+ * UTMT numbers instructions by its own length of each instruction, which
+ * counts an operand word for push.f, push.b and pushes of types 7..14
+ * although it reads none (black-box probes, tools/gamemaker/README.md):
+ * branch targets and block starts are in these units, while a target
+ * equal to the code length in words prints as "[end]".
+ */
+static uint32_t utmt_words(const xxbyte_instruction *insn)
+{
+    if (xxbyte_gamemaker_shape(insn->id) == GM_SHAPE_PUSH && insn->size == 4 && insn->operands[0].value != XXBYTE_GAMEMAKER_TYPE_INT16) {
+        return 2;
+    }
+    return insn->size / 4;
+}
 
 static int add_block(uint32_t *blocks, uint32_t *count, uint32_t capacity, uint32_t word)
 {
@@ -520,42 +539,48 @@ static int64_t block_index(const gm_listing *l, uint32_t word)
     return lo < l->block_count && l->blocks[lo] == word ? (int64_t)lo : -1;
 }
 
-static uint32_t target_word(const gm_listing *l, const xxbyte_instruction *insn)
+/* The branch target in UTMT words (wrapping as UTMT's unsigned address). */
+static uint32_t target_word(uint32_t at, const xxbyte_instruction *insn)
 {
-    uint32_t at = (uint32_t)((insn->address - l->base) / 4);
     return at + (uint32_t)(int32_t)(int64_t)insn->operands[0].extra;
 }
 
 static int put_label(void *self, const xxbyte_instruction *insn, xx_buf_t *out)
 {
     const gm_listing *l = (const gm_listing *)self;
-    uint32_t word = target_word(l, insn);
-    int64_t index = block_index(l, word);
+    uint32_t word = target_word(l->current, insn);
     if (word == l->words) {
         return xx_buf_append_str(out, "[end]") ? 1 : 0;
     }
-    return xx_buf_appendf(out, "[%lld]", (long long)index) ? 1 : 0;
+    return xx_buf_appendf(out, "[%lld]", (long long)block_index(l, word)) ? 1 : 0;
 }
 
-static int put_children(xx_buf_t *out, const xxbyte_gamemaker_file *file, uint32_t parent, uint32_t word)
+/* Child functions starting at UTMT address word (offset / 4): each one a
+ * "> name (locals=N, argc=N)" line after a blank line (none at the very
+ * start); they start no block. Returns how many were printed. */
+static uint32_t put_children(xx_buf_t *out, const xxbyte_gamemaker_file *file, uint32_t parent, uint32_t word, int first)
 {
-    uint32_t k;
+    uint32_t k, count = 0;
     for (k = 0; k < file->code_count; ++k) {
         const xxbyte_gamemaker_code *c = &file->codes[k];
-        if (c->parent == (int32_t)parent && c->offset / 4 == word && c->offset % 4 == 0) {
+        if (c->parent == (int32_t)parent && c->offset / 4 == word) {
+            if (!first || count != 0) {
+                xx_buf_append_char(out, '\n');
+            }
             xx_buf_append_str(out, "> ");
             xx_buf_append(out, c->name.data, c->name.size);
-            xx_buf_appendf(out, " (locals=%u, argc=%u)\n", (unsigned)c->locals, (unsigned)c->arguments);
+            xx_buf_appendf(out, " (locals=%u, argc=%u)\n", (unsigned)c->locals, (unsigned)(c->arguments & 0x7FFFu));
+            ++count;
         }
     }
-    return xx_buf_ok(out) ? 1 : 0;
+    return count;
 }
 
 xxbyte_status xxbyte_gamemaker_list_code(const xxbyte_gamemaker_file *file, uint32_t mode, uint32_t index, uint32_t listing_flags, xx_buf_t *out)
 {
     const xxbyte_gamemaker_code *c;
     gm_listing l;
-    uint32_t capacity, at, i, first = 1;
+    uint32_t capacity, at, uat, i, first = 1;
     int columns = (listing_flags & (XXBYTE_LISTING_NO_ADDRESS | XXBYTE_LISTING_NO_BYTES)) != (XXBYTE_LISTING_NO_ADDRESS | XXBYTE_LISTING_NO_BYTES);
     xxbyte_fmt fmt;
 
@@ -573,10 +598,11 @@ xxbyte_status xxbyte_gamemaker_list_code(const xxbyte_gamemaker_file *file, uint
                 xx_buf_append(out, c->local_names[i].name.data, c->local_names[i].name.size);
                 xx_buf_append_char(out, '\n');
             }
-        } else {
-            xx_buf_append_str(out, "; WARNING: Missing code locals, possibly due to unsupported bytecode version or a brand new code entry.\n");
+            xx_buf_append_char(out, '\n');
+        } else if ((c->arguments & 0x8000u) == 0) {
+            /* (UTMT prints nothing for an entry whose arguments field has bit 15 set) */
+            xx_buf_append_str(out, "; WARNING: Missing code locals, possibly due to unsupported bytecode version or a brand new code entry.\n\n");
         }
-        xx_buf_append_char(out, '\n');
     }
     if (c->parent >= 0) {
         return xx_buf_append_str(out, ":[end]") ? XXBYTE_STATUS_OK : XXBYTE_STATUS_OUT_OF_MEMORY;
@@ -584,38 +610,39 @@ xxbyte_status xxbyte_gamemaker_list_code(const xxbyte_gamemaker_file *file, uint
     memset(&l, 0, sizeof(l));
     l.base = c->address;
     l.words = c->size / 4;
-    capacity = 2 * (c->size / 4) + 2 + file->code_count;
+    capacity = 2 * (c->size / 4) + 2;
     l.blocks = (uint32_t *)alloc_array(capacity, sizeof(uint32_t));
     if (l.blocks == NULL) {
         return XXBYTE_STATUS_OUT_OF_MEMORY;
     }
     add_block(l.blocks, &l.block_count, capacity, 0);
-    for (i = 0; i < file->code_count; ++i) {
-        if (file->codes[i].parent == (int32_t)index && file->codes[i].offset % 4 == 0) {
-            add_block(l.blocks, &l.block_count, capacity, file->codes[i].offset / 4);
-        }
-    }
-    for (at = 0; at + 4 <= c->size;) {
+    for (at = 0, uat = 0; at + 4 <= c->size;) {
         xxbyte_instruction insn;
-        uint32_t id;
+        uint32_t id, next;
         if (xxbyte_decode_ex(XXBYTE_FAMILY_GAMEMAKER, mode, &file->context, file->data + c->address + at, c->size - at, c->address + at, &insn) !=
             XXBYTE_STATUS_OK) {
             at += 4;
+            ++uat;
             continue;
         }
         id = insn.id;
         at += insn.size;
+        next = uat + utmt_words(&insn);
         if (id == XXBYTE_GAMEMAKER_ID_B || id == XXBYTE_GAMEMAKER_ID_BT || id == XXBYTE_GAMEMAKER_ID_BF || id == XXBYTE_GAMEMAKER_ID_PUSHENV ||
             id == XXBYTE_GAMEMAKER_ID_POPENV) {
+            /* the <drop> target (offset -0x100000) of b, bt, bf, pushenv is a block too */
             if (insn.operands[0].type == XXBYTE_OPERAND_BRANCH) {
-                add_block(l.blocks, &l.block_count, capacity, target_word(&l, &insn));
+                add_block(l.blocks, &l.block_count, capacity, target_word(uat, &insn));
+            } else if (id != XXBYTE_GAMEMAKER_ID_POPENV) {
+                add_block(l.blocks, &l.block_count, capacity, uat + (uint32_t)(int32_t)GM_DROP_OFFSET);
             }
             if (id != XXBYTE_GAMEMAKER_ID_POPENV) {
-                add_block(l.blocks, &l.block_count, capacity, at / 4);
+                add_block(l.blocks, &l.block_count, capacity, next);
             }
         } else if (id == XXBYTE_GAMEMAKER_ID_RET || id == XXBYTE_GAMEMAKER_ID_EXIT) {
-            add_block(l.blocks, &l.block_count, capacity, at / 4);
+            add_block(l.blocks, &l.block_count, capacity, next);
         }
+        uat = next;
     }
     sort_unique(l.blocks, &l.block_count);
 
@@ -623,17 +650,20 @@ xxbyte_status xxbyte_gamemaker_list_code(const xxbyte_gamemaker_file *file, uint
     fmt.flags = (listing_flags & XXBYTE_LISTING_UPPERCASE) != 0 ? XXBYTE_FORMAT_UPPERCASE : 0;
     fmt.resolver = NULL;
     fmt.context = NULL;
-    for (at = 0; at + 4 <= c->size;) {
+    for (at = 0, uat = 0; at + 4 <= c->size;) {
         xxbyte_instruction insn;
         const uint8_t *p = file->data + c->address + at;
-        int64_t block = block_index(&l, at / 4);
+        int64_t block = block_index(&l, uat);
         xxbyte_status status;
-        uint32_t k, size;
+        uint32_t k, size, children;
+        children = put_children(out, file, index, uat, first);
+        if (children != 0) {
+            first = 0;
+        }
         if (block >= 0) {
-            if (!first) {
+            if (!first && children == 0) {
                 xx_buf_append_char(out, '\n');
             }
-            put_children(out, file, index, at / 4);
             xx_buf_appendf(out, ":[%lld]\n", (long long)block);
             first = 0;
         }
@@ -661,10 +691,12 @@ xxbyte_status xxbyte_gamemaker_list_code(const xxbyte_gamemaker_file *file, uint
             } else {
                 xx_buf_append_str(out, m);
             }
+            l.current = uat;
             xxbyte_gamemaker_format_body(&insn, &fmt, put_label, &l);
             xx_buf_append_char(out, '\n');
         }
         at += size;
+        uat += status == XXBYTE_STATUS_OK ? utmt_words(&insn) : 1u;
     }
     if (!first) {
         xx_buf_append_char(out, '\n');

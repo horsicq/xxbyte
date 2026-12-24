@@ -302,25 +302,29 @@ uint32_t xxbyte_spirv_number_words(uint64_t format)
         case SPV_NUM_UINT:
         case SPV_NUM_SINT:
         case SPV_NUM_FLOAT:
-            if (width <= 32u) {
-                return 1;
-            }
-            if (width <= 64u) {
-                return 2;
-            }
-            return (width + 31u) / 32u;
-        case SPV_NUM_ENCODED: return 1;
+        case SPV_NUM_ENCODED: return (uint32_t)(((uint64_t)width + 31u) / 32u);
         default: return 0;
     }
 }
 
+/*
+ * One OpConstant / OpSpecConstant / OpSwitch literal of the given format
+ * (count == xxbyte_spirv_number_words(format), or any count for
+ * SPV_NUM_RAW). spirv-dis prints integers of up to 64 bits in decimal
+ * (signed types as int32/int64 of the whole word or word pair, without
+ * looking at the width), binary16 as a hex float, binary32 and 33..64-bit
+ * floats as binary32/binary64, one-word encoded floats by their encoding and
+ * two-word ones as binary64; every other width prints nothing at all.
+ * SPV_NUM_RAW (no type known) prints each word as 0x%08x, a pair as one
+ * 16-digit 0x number, high word first.
+ */
 int xxbyte_spirv_print_number(xx_buf_t *out, uint64_t format, const uint32_t *words, uint32_t count)
 {
     uint32_t cls = SPV_NUM_CLASS(format), width = SPV_NUM_WIDTH(format), i;
     uint64_t v;
 
-    if (cls == SPV_NUM_RAW || count != xxbyte_spirv_number_words(format) || count > 2 || (cls == SPV_NUM_FLOAT && width != 16u && width != 32u && (width < 33u || width > 64u))) {
-        if (cls == SPV_NUM_RAW && count == 2) {
+    if (cls == SPV_NUM_RAW) {
+        if (count == 2) {
             return xx_buf_appendf(out, "0x%08x%08x", (unsigned)words[1], (unsigned)words[0]) ? 1 : 0;
         }
         for (i = 0; i < count; ++i) {
@@ -330,21 +334,28 @@ int xxbyte_spirv_print_number(xx_buf_t *out, uint64_t format, const uint32_t *wo
         }
         return 1;
     }
+    if (count == 0 || count > 2 || count != xxbyte_spirv_number_words(format)) {
+        return 1;
+    }
     v = count == 2 ? ((uint64_t)words[1] << 32) | words[0] : words[0];
     switch (cls) {
         case SPV_NUM_UINT: return xx_buf_appendf(out, "%llu", (unsigned long long)v) ? 1 : 0;
         case SPV_NUM_SINT:
             return xx_buf_appendf(out, "%lld", count == 2 ? (long long)(int64_t)v : (long long)(int32_t)(uint32_t)v) ? 1 : 0;
         case SPV_NUM_FLOAT:
-            if (width == 16u) {
-                return xxbyte_spirv_hexfloat(out, v & 0xFFFFu, 5, 10, 1);
-            }
-            if (width == 32u) {
-                return xxbyte_spirv_print_float32(out, (uint32_t)v);
-            }
-            /* 33..64 bits print as binary64 (other widths are raw, see the header) */
-            return xxbyte_spirv_print_float64(out, v);
         case SPV_NUM_ENCODED:
+            if (count == 2) {
+                return xxbyte_spirv_print_float64(out, v);
+            }
+            if (cls == SPV_NUM_FLOAT) {
+                if (width == 16u) {
+                    return xxbyte_spirv_hexfloat(out, v & 0xFFFFu, 5, 10, 1);
+                }
+                if (width == 32u) {
+                    return xxbyte_spirv_print_float32(out, (uint32_t)v);
+                }
+                return 1;
+            }
             switch (SPV_NUM_ENCODING(format)) {
                 case SPV_FP_BFLOAT16: return xxbyte_spirv_hexfloat(out, v & 0xFFFFu, 8, 7, 1);
                 case SPV_FP_E4M3: return xxbyte_spirv_hexfloat(out, v & 0xFFu, 4, 3, 1);
@@ -354,12 +365,10 @@ int xxbyte_spirv_print_number(xx_buf_t *out, uint64_t format, const uint32_t *wo
                 case SPV_FP_E2M1: return xxbyte_spirv_hexfloat(out, v & 0xFu, 2, 1, 1);
                 case SPV_FP_E8M0: return print_e8m0(out, (uint32_t)v);
                 case SPV_FP_MXINT8: return print_mxint8(out, (uint32_t)v);
-                default: break;
+                default: return 1;
             }
-            break;
-        default: break;
+        default: return 1;
     }
-    return xx_buf_appendf(out, "0x%08x", (unsigned)words[0]) ? 1 : 0;
 }
 
 #endif

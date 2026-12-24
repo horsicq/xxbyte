@@ -167,9 +167,11 @@ XXBYTE_API int32_t xxbyte_lingo_opcode_from_name(const char *name);
  * The operand width (1, 2 or 4) xxasm encodes value in for a 0x40-based
  * opcode from 0x40, and that XXBYTE_FORMAT_EXACT leaves unmarked:
  * jmp and jmpifz 2 when 0 <= value <= 0xFFFF, else 4 (Director's compiler
- * leaves room for a 2-byte offset); pushfloat32 4; the others the
- * narrowest width whose read gives value back. 0 below 0x40, and for a
- * value no width holds.
+ * leaves room for a 2-byte offset); pushfloat32 4; unk40 2 when value
+ * fits, else 4 (its 1-byte form, byte 0x40, prints without the operand,
+ * so the plain text "unk40 5" names the 2-byte form and "unk40" the 1-byte
+ * one); the others the narrowest width whose read gives value back. 0
+ * below 0x40, and for a value no width holds.
  */
 XXBYTE_API uint32_t xxbyte_lingo_default_width(uint32_t op, int64_t value);
 /* Nonzero when the operand of op in width (1, 2, 4) is read signed. */

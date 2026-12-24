@@ -99,7 +99,8 @@ extern "C" {
  *                    = blob length in bytes). The values: xxbyte_llvmbc_fields.
  * The resolver (xxbyte_format_ex) is called for the _BLOCK and _RECORD
  * operands, so BLOCKINFO names can be supplied (the walker's
- * xxbyte_llvmbc_walker_resolver does that).
+ * xxbyte_llvmbc_walker_resolver does that: it gives a name only when the
+ * name reads back as the same id, and the number otherwise).
  * Groups (IR mode, FUNCTION_BLOCK records): INST_RET RETURN|STOP, INST_BR
  * JUMP|STOP (one operand) or CONDITIONAL, INST_SWITCH SWITCH|STOP,
  * INST_INDIRECTBR JUMP|STOP, INST_CALL / INST_INVOKE / INST_CALLBR CALL,
@@ -216,7 +217,9 @@ XXBYTE_API xxbyte_status xxbyte_llvmbc_mode_from_name(const char *name, uint32_t
 /*
  * The stream walker: decodes a bitstream entry by entry and keeps the block
  * stack, the abbreviations and the BLOCKINFO contents (abbreviations and
- * names) the way LLVM's reader does. stream[0..size) is the whole bitstream
+ * names) the way LLVM's reader does: a block inherits the BLOCKINFO
+ * abbreviations of its id when it is entered, and each BLOCKINFO block
+ * builds a new set that replaces the previous one when it ends. stream[0..size) is the whole bitstream
  * starting with the magic, which the walker skips (bit 32 is the first
  * entry). Errors stop the walk: xxbyte_llvmbc_walker_next then keeps
  * returning the error.

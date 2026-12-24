@@ -382,13 +382,22 @@ static xxbyte_status list_stream(fas_list *m, int which)
             fas_lit l;
             if (literal_of(&insn, &l)) xx_buf_appendf(out, "-> v%llu", (unsigned long long)lit++);
         } else {
+            /* control flow first: "call", "return", "jump", "branch"; the
+             * operand notes follow it after a blank, each other after ", " */
+            size_t flow_end = mark + 4;
+            if (insn.group & XXBYTE_GROUP_CALL) xx_buf_append_str(out, "call");
+            else if (insn.group & XXBYTE_GROUP_RETURN) xx_buf_append_str(out, "return");
+            else if (insn.group & XXBYTE_GROUP_JUMP) xx_buf_append_str(out, "jump");
+            else if (insn.group & XXBYTE_GROUP_CONDITIONAL) xx_buf_append_str(out, "branch");
+            flow_end = out->size;
+#define FAS_SEP() xx_buf_append_str(out, out->size == flow_end ? (flow_end > mark + 4 ? " " : "") : ", ")
             for (i = 0; i < insn.operand_count; ++i) {
                 const xxbyte_operand *o = &insn.operands[i];
                 if (o->type == XXBYTE_OPERAND_INDEX && o->kind == XXBYTE_FAS_INDEX_VAR && (uint64_t)o->value < m->nlits) {
-                    if (out->size > mark + 4) xx_buf_append_str(out, ", ");
+                    FAS_SEP();
                     put_var(m, (uint64_t)o->value);
                 } else if (o->type == XXBYTE_OPERAND_BRANCH) {
-                    if (out->size > mark + 4) xx_buf_append_str(out, ", ");
+                    FAS_SEP();
                     if (o->value < 0) xx_buf_appendf(out, "-> -%04llX", (unsigned long long)-o->value);
                     else xx_buf_appendf(out, "-> +%04llX", (unsigned long long)o->value);
                     if (o->value < 0 || (uint64_t)o->value > st->size) xx_buf_append_str(out, " (outside the stream)");
@@ -398,12 +407,13 @@ static xxbyte_status list_stream(fas_list *m, int which)
                     literal_of(&insn, &l);
                     tag = lit_tag(&l);
                     if (tag) {
-                        if (out->size > mark + 4) xx_buf_append_str(out, ", ");
+                        FAS_SEP();
                         xx_buf_appendf(out, "[%s]", tag);
                         note_tag(m, &l, tag);
                     }
                 }
             }
+#undef FAS_SEP
         }
         if (out->size == mark + 4 && out->data) {
             out->size = mark;

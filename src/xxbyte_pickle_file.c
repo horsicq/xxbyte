@@ -192,6 +192,13 @@ static const char *tag_text(const pk_list *l, int32_t tag)
     return tag > 0 ? l->tags.data + (tag - 1) : NULL;
 }
 
+/* tag_text for printing: "?" when there is no tag (out of memory). */
+static const char *tag_shown(const pk_list *l, int32_t tag)
+{
+    const char *s = tag_text(l, tag);
+    return s ? s : "?";
+}
+
 /* A tag for the decoded value of a string operand. */
 static int32_t string_tag(pk_list *l, const xxbyte_instruction *insn, uint32_t index)
 {
@@ -446,10 +453,10 @@ static int32_t notes(pk_list *l, const xxbyte_instruction *insn, xx_buf_t *comme
             int32_t n = make_tag(l, NULL, insn->code + insn->operands[1].value, insn->operands[1].size, NULL);
             result = join_tag(l, m, ".", n, NULL);
             add_import(l, result);
-            xx_buf_appendf(comment, "  ; import %s", tag_text(l, result));
+            xx_buf_appendf(comment, "  ; import %s", tag_shown(l, result));
             if (op == 'i') {
                 ++l->calls;
-                xx_buf_appendf(comment, ", call %s", tag_text(l, result));
+                xx_buf_appendf(comment, ", call %s", tag_shown(l, result));
                 result = join_tag(l, result, NULL, 0, "()");
             }
             break;
@@ -458,7 +465,7 @@ static int32_t notes(pk_list *l, const xxbyte_instruction *insn, xx_buf_t *comme
             if (d >= 2 && l->stack[d - 1].tag && l->stack[d - 2].tag && l->stack[d - 1].str && l->stack[d - 2].str) {
                 result = join_tag(l, l->stack[d - 2].tag, ".", l->stack[d - 1].tag, NULL);
                 add_import(l, result);
-                xx_buf_appendf(comment, "  ; import %s", tag_text(l, result));
+                xx_buf_appendf(comment, "  ; import %s", tag_shown(l, result));
             } else {
                 result = make_tag(l, "<dynamic import>", NULL, 0, NULL);
                 add_import(l, result);
@@ -637,7 +644,7 @@ static int list_pickle(pk_list *l, size_t start, size_t *end, unsigned number)
     if (l->import_count) {
         size_t i;
         xx_buf_append_str(l->out, "; imports:");
-        for (i = 0; i < l->import_count; ++i) xx_buf_appendf(l->out, "%s %s", i ? "," : "", tag_text(l, l->imports[i]));
+        for (i = 0; i < l->import_count; ++i) xx_buf_appendf(l->out, "%s %s", i ? "," : "", tag_shown(l, l->imports[i]));
         xx_buf_append_char(l->out, '\n');
     }
     if (l->calls) xx_buf_appendf(l->out, "; calls: %u\n", l->calls);
