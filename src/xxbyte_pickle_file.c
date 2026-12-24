@@ -100,8 +100,9 @@ static uint8_t st_of(char c)
 }
 
 typedef struct pk_elem {
-    uint8_t type;
-    int32_t tag; /* offset + 1 into the tag text, 0 = none */
+    uint8_t type; /* the kind pickletools.dis tracks */
+    uint8_t str;  /* the object is a str (also after MEMOIZE and DUP, which dis types "any") */
+    int32_t tag;  /* offset + 1 into the tag text, 0 = none */
 } pk_elem;
 
 typedef struct pk_memo {
@@ -156,14 +157,13 @@ static void reset(pk_list *l)
     l->errors = 0;
 }
 
-static void push(pk_list *l, uint8_t type, int32_t tag)
+static void push(pk_list *l, const pk_elem *e)
 {
     if (!grow((void **)&l->stack, &l->stack_cap, l->depth + 1, sizeof(pk_elem))) {
         l->oom = 1;
         return;
     }
-    l->stack[l->depth].type = type;
-    l->stack[l->depth].tag = tag;
+    l->stack[l->depth] = *e;
     ++l->depth;
 }
 
@@ -315,6 +315,7 @@ static int emulate(pk_list *l, uint64_t pos, const xxbyte_instruction *insn, xx_
     int err = 0, index_error = 0;
     for (i = 0; i < nafter; ++i) {
         after[i].type = st_of(e->after[i]);
+        after[i].str = after[i].type == ST_STR;
         after[i].tag = 0;
     }
     if (mark_in_before || (op == '0' && l->depth && l->stack[l->depth - 1].type == ST_MARK)) {
@@ -412,14 +413,22 @@ static int emulate(pk_list *l, uint64_t pos, const xxbyte_instruction *insn, xx_
         numtopop = l->depth;
     }
     /* tags: values the import notes follow */
-    if (op == 0x94 && l->depth) after[0].tag = l->stack[l->depth - 1].tag;
-    if (op == '2' && l->depth) after[0].tag = after[1].tag = l->stack[l->depth - 1].tag;
+    /* MEMOIZE leaves the object in place and DUP copies it: keep its type
+     * and tag (a memoized module string still names a STACK_GLOBAL) */
+    if (op == 0x94 && l->depth) {
+        after[0].tag = l->stack[l->depth - 1].tag;
+        after[0].str = l->stack[l->depth - 1].str;
+    }
+    if (op == '2' && l->depth) {
+        after[0].tag = after[1].tag = l->stack[l->depth - 1].tag;
+        after[0].str = after[1].str = l->stack[l->depth - 1].str;
+    }
     l->depth -= numtopop;
     if (strchr(e->after, 'm')) {
         if (!grow((void **)&l->marks, &l->mark_cap, l->mark_count + 1, sizeof(uint64_t))) l->oom = 1;
         else l->marks[l->mark_count++] = pos;
     }
-    for (i = 0; i < nafter; ++i) push(l, after[i].type, after[i].tag);
+    for (i = 0; i < nafter; ++i) push(l, &after[i]);
     return !index_error;
 }
 
@@ -446,7 +455,7 @@ static int32_t notes(pk_list *l, const xxbyte_instruction *insn, xx_buf_t *comme
             break;
         }
         case 0x93:
-            if (d >= 2 && l->stack[d - 1].tag && l->stack[d - 2].tag && l->stack[d - 1].type == ST_STR && l->stack[d - 2].type == ST_STR) {
+            if (d >= 2 && l->stack[d - 1].tag && l->stack[d - 2].tag && l->stack[d - 1].str && l->stack[d - 2].str) {
                 result = join_tag(l, l->stack[d - 2].tag, ".", l->stack[d - 1].tag, NULL);
                 add_import(l, result);
                 xx_buf_appendf(comment, "  ; import %s", tag_text(l, result));
