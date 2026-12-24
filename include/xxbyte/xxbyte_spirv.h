@@ -22,8 +22,9 @@ extern "C" {
  * instruction is one SPIR-V instruction; the code unit is the 32-bit word.
  *
  * Modes (xxbyte_decode): XXBYTE_SPIRV_MODE_LE (default, little-endian
- * words) or XXBYTE_SPIRV_MODE_BE (big-endian words). Strings are packed
- * four bytes per word, first byte in the low-order byte of the word, in both.
+ * words) or XXBYTE_SPIRV_MODE_BE (big-endian words). Strings are read in
+ * file byte order in both, as spirv-dis reads them: four bytes per word, the
+ * first character in the first byte of the word in the file.
  * The listing options below may be or-ed into a mode; xxbyte_decode ignores
  * them.
  *
@@ -57,6 +58,9 @@ extern "C" {
  *                         name when the set is known
  *   SPEC_OPCODE           IMMEDIATE: the opcode of OpSpecConstantOp,
  *                         printed without "Op"
+ *   FLOAT_LITERAL         IMMEDIATE: binary32 bits (the parameter of the
+ *                         decoration FPMaxErrorDecorationINTEL), printed
+ *                         as a float
  * OpSwitch: XXBYTE_GROUP_SWITCH, table_count = the number of cases,
  * xxbyte_switch_entry gives the case literal (low 64 bits) and the label
  * id as the target. Groups: OpBranch JUMP, OpBranchConditional
@@ -81,6 +85,11 @@ extern "C" {
  * instructions with results right-aligned at column 15. The mode may add
  * the options below (its byte order is ignored: the magic decides);
  * XXBYTE_LISTING_EXACT is XXBYTE_SPIRV_LIST_RAW_ID.
+ *
+ * The grammar (opcodes, operand kinds and quantifiers, enum values and their
+ * parameters, extended sets) was probed from spirv-dis 2026.4 as a black
+ * box; no SPIRV-Headers or SPIRV-Tools data is copied. The lookup functions
+ * at the end of this header expose it (the xxasm SPIR-V processor uses them).
  */
 
 #define XXBYTE_SPIRV_MODE_LE 1u

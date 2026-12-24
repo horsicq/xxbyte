@@ -273,7 +273,7 @@ static int derive_name(xx_buf_t *b, const spv_names *n, const xxbyte_instruction
             for (i = 0; i + 2u < wc; ++i) {
                 uint32_t k;
                 for (k = 0; k < 4u; ++k) {
-                    char c = (char)code[4u * (2u + i) + k];
+                    char c = (char)code[4u * (2u + i) + (big ? 3u - k : k)];
                     if (c == '\0') {
                         goto opaque_done;
                     }
@@ -459,10 +459,11 @@ xxbyte_status xxbyte_spirv_list_file(uint32_t mode, const uint8_t *data, size_t 
                     char *s;
                     size_t len = (size_t)insn.operands[1].size, from;
                     xx_buf_clear(&text);
-                    if (!xx_buf_append(&text, data + pos + insn.operands[1].value, len) || !xx_buf_append_char(&text, '\0')) {
+                    if (!xx_buf_reserve(&text, len + 1u)) {
                         st = XXBYTE_STATUS_OUT_OF_MEMORY;
                         break;
                     }
+                    xxbyte_spirv_get_string(data + pos, 2, insn.size / 4u - 2u, big, text.data, len + 1u);
                     text.size = len;
                     from = 0;
                     sanitize(&text, from, 0);

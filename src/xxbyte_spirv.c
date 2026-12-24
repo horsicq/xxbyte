@@ -488,10 +488,11 @@ size_t xxbyte_spirv_get_string(const uint8_t *code, uint32_t word, uint32_t coun
 {
     size_t n = 0;
     uint32_t i, k;
-    (void)big; /* spirv-dis reads string bytes in file order, in both byte orders */
+    /* the first character is the low-order byte of the word (big: 0 reads
+     * the bytes in file order, as spirv-dis matches import names) */
     for (i = 0; i < count; ++i) {
         for (k = 0; k < 4u; ++k) {
-            char c = (char)code[4u * ((size_t)word + i) + k];
+            char c = (char)code[4u * ((size_t)word + i) + (big ? 3u - k : k)];
             if (c == '\0') {
                 goto done;
             }
@@ -511,13 +512,12 @@ done:
 int xxbyte_spirv_print_string(xx_buf_t *out, const uint8_t *code, uint32_t word, uint32_t count, int big)
 {
     uint32_t i, k;
-    (void)big;
     if (!xx_buf_append_char(out, '"')) {
         return 0;
     }
     for (i = 0; i < count; ++i) {
         for (k = 0; k < 4u; ++k) {
-            char c = (char)code[4u * ((size_t)word + i) + k];
+            char c = (char)code[4u * ((size_t)word + i) + (big ? 3u - k : k)];
             if (c == '\0') {
                 return xx_buf_append_char(out, '"') ? 1 : 0;
             }
@@ -715,7 +715,10 @@ xxbyte_status xxbyte_spirv_context_add(xxbyte_spirv_context *context, const xxby
     }
     if (opcode == 11u && n >= 3u) { /* OpExtInstImport */
         char name[256];
-        size_t len = xxbyte_spirv_get_string(code, 2, n - 2u, big, name, sizeof(name));
+        /* spirv-dis matches the import name in file byte order (it prints
+         * it in word order): a big-endian module names "GLSL.std.450" with
+         * the bytes "GLSL" in the file, printed "LSLG..." */
+        size_t len = xxbyte_spirv_get_string(code, 2, n - 2u, 0, name, sizeof(name));
         int set = len < sizeof(name) ? xxbyte_spirv_match_set(name, len) : -1;
         if (set >= 0) {
             info->flags |= SPV_ID_EXTSET;
@@ -960,7 +963,7 @@ static xxbyte_status spirv_decode(uint32_t mode, const void *context, const uint
     }
     if (op->opcode == 11u) { /* OpExtInstImport: spirv-dis knows the name */
         char name[256];
-        size_t len = xxbyte_spirv_get_string(code, 2, wc - 2u, big, name, sizeof(name));
+        size_t len = xxbyte_spirv_get_string(code, 2, wc - 2u, 0, name, sizeof(name)); /* file byte order */
         if (len >= sizeof(name) || xxbyte_spirv_match_set(name, len) < 0) {
             memset(insn->operands, 0, sizeof(insn->operands));
             insn->operand_count = 0;
