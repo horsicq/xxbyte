@@ -28,8 +28,8 @@ extern "C" {
  * Mnemonics are the [MS-XLS] token names with the "Ptg" prefix written
  * "ptg" ("ptgStr", "ptgFuncVarV", "ptgArea3dA"); ptgAttr tokens are named
  * after their type ("ptgAttrSemi", "ptgAttrIf", "ptgAttrChoose",
- * "ptgAttrGoto", "ptgAttrSum", "ptgAttrBaxcel", "ptgAttrSpace",
- * "ptgAttrSpaceSemi") and the ptgExtend tokens BIFF8 formulas use after
+ * "ptgAttrGoto", "ptgAttrSum", "ptgAttrBaxcel", "ptgAttrBaxcelSemi",
+ * "ptgAttrSpace", "ptgAttrSpaceSemi") and the ptgExtend tokens BIFF8 formulas use after
  * theirs ("ptgList", "ptgSxName"). Opcodes: the token byte, (0x19 << 8) |
  * attribute type for ptgAttr and (0x18 << 8) | eptg for ptgExtend.
  *
@@ -38,7 +38,14 @@ extern "C" {
  *   ptgNum                    FLOAT, 8 bytes
  *   ptgStr                    BYTES (the characters: 8-bit, or UTF-16LE
  *                             with XXBYTE_XLM_OPERAND_FLAG_UTF16), printed
- *                             as an Excel string literal ("calc")
+ *                             as an Excel string literal: quotes doubled,
+ *                             control characters "\xNN", lone surrogates
+ *                             "\uNNNN", the rest as UTF-8 (8-bit
+ *                             characters are Latin-1). The token text also
+ *                             doubles backslashes and puts "u" before a
+ *                             UTF-16 string (u"calc"), so that it reads
+ *                             back exactly (xxasm); the formula text does
+ *                             neither
  *   ptgFunc                   INDEX XXBYTE_XLM_INDEX_FUNCTION, the Ftab
  *                             function number, printed by name ("SIN")
  *   ptgFuncVar                IMMEDIATE argument count (with

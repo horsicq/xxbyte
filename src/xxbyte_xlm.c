@@ -123,7 +123,7 @@ static const struct {
     const char *name;
 } xlm_attrs[] = {
     {0x01, "ptgAttrSemi"},   {0x02, "ptgAttrIf"},     {0x04, "ptgAttrChoose"}, {0x08, "ptgAttrGoto"},    {0x10, "ptgAttrSum"},
-    {0x20, "ptgAttrBaxcel"}, {0x21, "ptgAttrBaxcel"}, {0x40, "ptgAttrSpace"},  {0x41, "ptgAttrSpaceSemi"},
+    {0x20, "ptgAttrBaxcel"}, {0x21, "ptgAttrBaxcelSemi"}, {0x40, "ptgAttrSpace"},  {0x41, "ptgAttrSpaceSemi"},
 };
 
 static uint32_t rd16(const uint8_t *p)
@@ -433,14 +433,17 @@ static void put_utf8(xx_buf_t *out, uint32_t c)
 }
 
 /* Excel string literal: quotes doubled, control characters as \xNN,
- * other characters as UTF-8 (8-bit characters are Latin-1). */
-static void put_string(xx_buf_t *out, const uint8_t *chars, uint32_t size, int utf16)
+ * other characters as UTF-8 (8-bit characters are Latin-1). exact (the
+ * token listing) also doubles backslashes, so that the text reads back
+ * unambiguously. */
+static void put_string(xx_buf_t *out, const uint8_t *chars, uint32_t size, int utf16, int exact)
 {
     uint32_t i, step = utf16 ? 2u : 1u;
     xx_buf_append_char(out, '"');
     for (i = 0; i + step <= size; i += step) {
         uint32_t c = utf16 ? rd16(chars + i) : chars[i];
         if (c == '"') xx_buf_append_str(out, "\"\"");
+        else if (c == '\\' && exact) xx_buf_append_str(out, "\\\\");
         else if (c < 0x20u || c == 0x7Fu) xx_buf_appendf(out, "\\x%02X", (unsigned)c);
         else if (c >= 0xD800u && c <= 0xDFFFu) xx_buf_appendf(out, "\\u%04X", (unsigned)c);
         else put_utf8(out, c);
@@ -507,7 +510,7 @@ static void token_text(const xxbyte_instruction *insn, int kind, const xxbyte_xl
     }
     op += sheet_operands;
     switch (kind) {
-        case XLM_K_STR: put_string(out, insn->code + op[0].value, op[0].size, (op[0].flags & XXBYTE_XLM_OPERAND_FLAG_UTF16) != 0); break;
+        case XLM_K_STR: put_string(out, insn->code + op[0].value, op[0].size, (op[0].flags & XXBYTE_XLM_OPERAND_FLAG_UTF16) != 0, 0); break;
         case XLM_K_ERR: {
             const char *e = xlm_error_text((uint32_t)op[0].value);
             if (e) xx_buf_append_str(out, e);
@@ -597,7 +600,7 @@ static int xlm_format_operands(const xxbyte_instruction *insn, xxbyte_fmt *fmt)
         }
         case XLM_K_ATTR:
             if ((insn->opcode & 0xFFu) == 0x04u) {
-                uint32_t off;
+                uint32_t off = 0;
                 xx_buf_appendf(out, "%u [", (unsigned)insn->operands[0].value);
                 for (i = 0; i < insn->table_count; ++i) {
                     xxbyte_xlm_choose_entry(insn, i, &off);
@@ -614,6 +617,14 @@ static int xlm_format_operands(const xxbyte_instruction *insn, xxbyte_fmt *fmt)
                            (unsigned)insn->operands[4].value);
             return xx_buf_ok(out);
         case XLM_K_SXNAME: return fmt_index(fmt, insn, 0);
+        case XLM_K_STR: {
+            /* u"..." for a UTF-16 string (fHighByte) */
+            const xxbyte_operand *op = &insn->operands[0];
+            int utf16 = (op->flags & XXBYTE_XLM_OPERAND_FLAG_UTF16) != 0;
+            if (utf16) xx_buf_append_char(out, 'u');
+            put_string(out, insn->code + op->value, op->size, utf16, 1);
+            return xx_buf_ok(out);
+        }
         case XLM_K_MEM:
         case XLM_K_MEMFUNC: xx_buf_appendf(out, "%u", (unsigned)insn->operands[0].value); return xx_buf_ok(out);
         default: token_text(insn, kind, NULL, out); return xx_buf_ok(out);
@@ -711,8 +722,12 @@ xxbyte_status xxbyte_xlm_formula_buf(const uint8_t *rgce, size_t size, const xxb
                 xx_buf_t name;
                 if (kind == XLM_K_FUNC) {
                     number = (uint32_t)insn.operands[0].value;
-                    argc = xxbyte_xlm_function_params(number, &minp, &maxp) && minp == maxp ? minp : 0u;
-                    if (!xxbyte_xlm_function_params(number, &minp, &maxp) || minp != maxp) s->bad = 1;
+                    /* ptgFunc is for fixed-count functions; otherwise take the minimum */
+                    if (xxbyte_xlm_function_params(number, &minp, &maxp)) argc = minp;
+                    else {
+                        argc = 0;
+                        s->bad = 1;
+                    }
                 } else {
                     argc = (uint32_t)insn.operands[0].value;
                     number = (uint32_t)insn.operands[1].value;
