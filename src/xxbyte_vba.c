@@ -472,9 +472,8 @@ static int vba_format_operands(const xxbyte_instruction *insn, xxbyte_fmt *fmt)
 
 #define SEP() xxbyte_fmt_char(fmt, ' ')
     if (exact) {
-        if (op_type != 0) {
-            ok = xxbyte_fmt_printf(fmt, "/0x%02X", (unsigned)op_type);
-        }
+        /* always: "/0x.." marks the exact form for the assembler */
+        ok = xxbyte_fmt_printf(fmt, "/0x%02X", (unsigned)op_type);
     } else if (id == XXBYTE_VBA_ID_COERCE || id == XXBYTE_VBA_ID_COERCEVAR || id == XXBYTE_VBA_ID_DEFTYPE) {
         if (op_type < 13) {
             ok = SEP() && xxbyte_fmt_printf(fmt, "(%s)", var_types_long[op_type]);

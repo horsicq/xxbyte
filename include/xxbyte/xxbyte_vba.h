@@ -80,7 +80,7 @@ extern "C" {
  * "LitVarSpecial (True)", "Redim (Preserve) ...", "OnError (Resume Next)")
  * or a type-declaration suffix on the first identifier ("Ld Len$"). With
  * XXBYTE_FORMAT_EXACT the formatter prints the op type as "/0x08" after the
- * mnemonic when it is not 0, every identifier as "id_XXXX" and the inline
+ * mnemonic (also when it is 0, which marks the exact form), every identifier as "id_XXXX" and the inline
  * data of every instruction as hex bytes, and does not call the resolver,
  * so the text encodes every bit of the instruction.
  */
