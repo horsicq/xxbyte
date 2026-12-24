@@ -302,7 +302,10 @@ uint32_t xxbyte_spirv_number_words(uint64_t format)
         case SPV_NUM_UINT:
         case SPV_NUM_SINT:
         case SPV_NUM_FLOAT:
-        case SPV_NUM_ENCODED: return (uint32_t)(((uint64_t)width + 31u) / 32u);
+        case SPV_NUM_ENCODED:
+            /* as spirv-dis counts them: 32-bit arithmetic, kept to 16 bits
+             * (width 0x2000020 takes one word, 0xFFFFFFE1 none) */
+            return (((uint32_t)width + 31u) / 32u) & 0xFFFFu;
         default: return 0;
     }
 }

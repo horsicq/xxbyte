@@ -369,7 +369,7 @@ static xxbyte_status walk_one(spv_walker *w, const spv_operand_desc *d)
         case SPV_OK_CTXNUM: {
             uint64_t f = w->info->ctx_format;
             uint32_t count = SPV_NUM_CLASS(f) == SPV_NUM_RAW ? w->n - w->pos : xxbyte_spirv_number_words(f);
-            if (count > w->n - w->pos) {
+            if ((count == 0 && SPV_NUM_CLASS(f) != SPV_NUM_RAW) || count > w->n - w->pos) {
                 return XXBYTE_STATUS_INVALID_INSTRUCTION;
             }
             return emit(w, d->kind, 0, count, f);
@@ -901,7 +901,7 @@ static xxbyte_status spirv_context_info(const xxbyte_spirv_context *ctx, const u
             return XXBYTE_STATUS_INVALID_INSTRUCTION;
         }
         info->ctx_format = type_format(t);
-    } else if (opcode == 251u && n >= 2u) { /* OpSwitch */
+    } else if (opcode == 251u && n > 3u) { /* OpSwitch: spirv-dis looks at the selector at the first case */
         const spv_id_info *s = ctx_find(ctx, xxbyte_spirv_word(code, 1, big)), *t;
         if (s == NULL || !(s->flags & SPV_ID_HAS_TYPE)) {
             return XXBYTE_STATUS_INVALID_INSTRUCTION; /* no type, or a type */

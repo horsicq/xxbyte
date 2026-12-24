@@ -72,7 +72,9 @@ extern "C" {
  * types the literals of OpConstant, OpSpecConstant and OpSwitch, names the
  * instructions of OpExtInst, and applies spirv-dis' module checks: a result
  * id defined twice, an OpConstant type that is not a scalar numeric type, an
- * OpSwitch selector without an integer type and an OpExtInst set that is not
+ * OpSwitch selector without an integer type (when the switch has cases), a
+ * literal of no words (spirv-dis counts ((width + 31) / 32) & 0xFFFF words,
+ * in 32-bit arithmetic) and an OpExtInst set that is not
  * an OpExtInstImport are XXBYTE_STATUS_INVALID_INSTRUCTION. Without a
  * context OpExtInst operands after the instruction number print as ids and
  * OpSwitch literals are one word each. Id 0, unknown opcodes, enum values,

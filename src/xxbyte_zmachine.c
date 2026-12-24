@@ -230,7 +230,7 @@ xxbyte_status xxbyte_zmachine_encode_text(uint32_t mode, const uint16_t *zscii, 
         ZM_PUT(5);
         ZM_PUT(5);
     }
-    while (nz) ZM_PUT(5);
+    while (nz > 0 && nz < 3) ZM_PUT(5); /* pad the last word with 5 */
 #undef ZM_PUT
     words[need - 1] |= 0x8000u;
     return XXBYTE_STATUS_OK;

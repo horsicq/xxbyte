@@ -92,10 +92,12 @@ extern "C" {
  *     bytecode PT_LOAD with .symtab labels. Functions the control-flow
  *     analysis finds get "function_<pc>", Rust legacy symbols are demangled
  *     as the crate's labels are. The version is e_flags (0..4; another value
- *     is XXBYTE_STATUS_UNSUPPORTED_MODE, as the crate rejects it). The mode
- *     argument's version is ignored for ELF files. Limitation: the
- *     loader's ELF validation is not repeated, so files the crate rejects
- *     (ElfError) are still listed.
+ *     lists as the single line "; error: UnsupportedSBPFVersion", as the
+ *     crate's ElfError); the mode argument's version is ignored for ELF
+ *     files. A file that is not ELF64 little-endian, or has no .text (v0..
+ *     v2) or bytecode segment (v3, v4), lists as one "; error: ..." line.
+ *     Limitation: the rest of the loader's ELF validation is not repeated,
+ *     so other files the crate rejects (ElfError) are still listed.
  *   - anything else: a raw program in the mode's version, one line
  *     "<index>: <text>" per instruction as disassemble_instruction prints
  *     it with every slot labelled lbb_<index> (targets outside the program
