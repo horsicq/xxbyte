@@ -29,6 +29,34 @@
 #define XXBYTE_CONFIG_USE_PHP @XXBYTE_CONFIG_USE_PHP@
 #define XXBYTE_CONFIG_USE_QUICKJS @XXBYTE_CONFIG_USE_QUICKJS@
 #define XXBYTE_CONFIG_USE_V8 @XXBYTE_CONFIG_USE_V8@
+#define XXBYTE_CONFIG_USE_VBA @XXBYTE_CONFIG_USE_VBA@
+#define XXBYTE_CONFIG_USE_XLM @XXBYTE_CONFIG_USE_XLM@
+#define XXBYTE_CONFIG_USE_ZMACHINE @XXBYTE_CONFIG_USE_ZMACHINE@
+#define XXBYTE_CONFIG_USE_TRUETYPE @XXBYTE_CONFIG_USE_TRUETYPE@
+#define XXBYTE_CONFIG_USE_TCL @XXBYTE_CONFIG_USE_TCL@
+#define XXBYTE_CONFIG_USE_SPIRV @XXBYTE_CONFIG_USE_SPIRV@
+#define XXBYTE_CONFIG_USE_SPIDERMONKEY @XXBYTE_CONFIG_USE_SPIDERMONKEY@
+#define XXBYTE_CONFIG_USE_SBPF @XXBYTE_CONFIG_USE_SBPF@
+#define XXBYTE_CONFIG_USE_PICKLE @XXBYTE_CONFIG_USE_PICKLE@
+#define XXBYTE_CONFIG_USE_NEKO @XXBYTE_CONFIG_USE_NEKO@
+#define XXBYTE_CONFIG_USE_MOVE @XXBYTE_CONFIG_USE_MOVE@
+#define XXBYTE_CONFIG_USE_LUAU @XXBYTE_CONFIG_USE_LUAU@
+#define XXBYTE_CONFIG_USE_LLVMBC @XXBYTE_CONFIG_USE_LLVMBC@
+#define XXBYTE_CONFIG_USE_LINGO @XXBYTE_CONFIG_USE_LINGO@
+#define XXBYTE_CONFIG_USE_JSC @XXBYTE_CONFIG_USE_JSC@
+#define XXBYTE_CONFIG_USE_JAVACARD @XXBYTE_CONFIG_USE_JAVACARD@
+#define XXBYTE_CONFIG_USE_HASHLINK @XXBYTE_CONFIG_USE_HASHLINK@
+#define XXBYTE_CONFIG_USE_HARBOUR @XXBYTE_CONFIG_USE_HARBOUR@
+#define XXBYTE_CONFIG_USE_GLULX @XXBYTE_CONFIG_USE_GLULX@
+#define XXBYTE_CONFIG_USE_GAMEMAKER @XXBYTE_CONFIG_USE_GAMEMAKER@
+#define XXBYTE_CONFIG_USE_FAS @XXBYTE_CONFIG_USE_FAS@
+#define XXBYTE_CONFIG_USE_ELC @XXBYTE_CONFIG_USE_ELC@
+#define XXBYTE_CONFIG_USE_DART @XXBYTE_CONFIG_USE_DART@
+#define XXBYTE_CONFIG_USE_CFF @XXBYTE_CONFIG_USE_CFF@
+#define XXBYTE_CONFIG_USE_CBPF @XXBYTE_CONFIG_USE_CBPF@
+#define XXBYTE_CONFIG_USE_BTCSCRIPT @XXBYTE_CONFIG_USE_BTCSCRIPT@
+#define XXBYTE_CONFIG_USE_ANGELSCRIPT @XXBYTE_CONFIG_USE_ANGELSCRIPT@
+#define XXBYTE_CONFIG_USE_AMX @XXBYTE_CONFIG_USE_AMX@
 
 #if defined(XXBYTE_USE_DOTNET)
 #  if XXBYTE_USE_DOTNET != XXBYTE_CONFIG_USE_DOTNET
@@ -236,6 +264,202 @@
 #  endif
 #else
 #  define XXBYTE_USE_V8 XXBYTE_CONFIG_USE_V8
+#endif
+#if defined(XXBYTE_USE_VBA)
+#  if XXBYTE_USE_VBA != XXBYTE_CONFIG_USE_VBA
+#    error "XXBYTE_USE_VBA conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_VBA XXBYTE_CONFIG_USE_VBA
+#endif
+#if defined(XXBYTE_USE_XLM)
+#  if XXBYTE_USE_XLM != XXBYTE_CONFIG_USE_XLM
+#    error "XXBYTE_USE_XLM conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_XLM XXBYTE_CONFIG_USE_XLM
+#endif
+#if defined(XXBYTE_USE_ZMACHINE)
+#  if XXBYTE_USE_ZMACHINE != XXBYTE_CONFIG_USE_ZMACHINE
+#    error "XXBYTE_USE_ZMACHINE conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_ZMACHINE XXBYTE_CONFIG_USE_ZMACHINE
+#endif
+#if defined(XXBYTE_USE_TRUETYPE)
+#  if XXBYTE_USE_TRUETYPE != XXBYTE_CONFIG_USE_TRUETYPE
+#    error "XXBYTE_USE_TRUETYPE conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_TRUETYPE XXBYTE_CONFIG_USE_TRUETYPE
+#endif
+#if defined(XXBYTE_USE_TCL)
+#  if XXBYTE_USE_TCL != XXBYTE_CONFIG_USE_TCL
+#    error "XXBYTE_USE_TCL conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_TCL XXBYTE_CONFIG_USE_TCL
+#endif
+#if defined(XXBYTE_USE_SPIRV)
+#  if XXBYTE_USE_SPIRV != XXBYTE_CONFIG_USE_SPIRV
+#    error "XXBYTE_USE_SPIRV conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_SPIRV XXBYTE_CONFIG_USE_SPIRV
+#endif
+#if defined(XXBYTE_USE_SPIDERMONKEY)
+#  if XXBYTE_USE_SPIDERMONKEY != XXBYTE_CONFIG_USE_SPIDERMONKEY
+#    error "XXBYTE_USE_SPIDERMONKEY conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_SPIDERMONKEY XXBYTE_CONFIG_USE_SPIDERMONKEY
+#endif
+#if defined(XXBYTE_USE_SBPF)
+#  if XXBYTE_USE_SBPF != XXBYTE_CONFIG_USE_SBPF
+#    error "XXBYTE_USE_SBPF conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_SBPF XXBYTE_CONFIG_USE_SBPF
+#endif
+#if defined(XXBYTE_USE_PICKLE)
+#  if XXBYTE_USE_PICKLE != XXBYTE_CONFIG_USE_PICKLE
+#    error "XXBYTE_USE_PICKLE conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_PICKLE XXBYTE_CONFIG_USE_PICKLE
+#endif
+#if defined(XXBYTE_USE_NEKO)
+#  if XXBYTE_USE_NEKO != XXBYTE_CONFIG_USE_NEKO
+#    error "XXBYTE_USE_NEKO conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_NEKO XXBYTE_CONFIG_USE_NEKO
+#endif
+#if defined(XXBYTE_USE_MOVE)
+#  if XXBYTE_USE_MOVE != XXBYTE_CONFIG_USE_MOVE
+#    error "XXBYTE_USE_MOVE conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_MOVE XXBYTE_CONFIG_USE_MOVE
+#endif
+#if defined(XXBYTE_USE_LUAU)
+#  if XXBYTE_USE_LUAU != XXBYTE_CONFIG_USE_LUAU
+#    error "XXBYTE_USE_LUAU conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_LUAU XXBYTE_CONFIG_USE_LUAU
+#endif
+#if defined(XXBYTE_USE_LLVMBC)
+#  if XXBYTE_USE_LLVMBC != XXBYTE_CONFIG_USE_LLVMBC
+#    error "XXBYTE_USE_LLVMBC conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_LLVMBC XXBYTE_CONFIG_USE_LLVMBC
+#endif
+#if defined(XXBYTE_USE_LINGO)
+#  if XXBYTE_USE_LINGO != XXBYTE_CONFIG_USE_LINGO
+#    error "XXBYTE_USE_LINGO conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_LINGO XXBYTE_CONFIG_USE_LINGO
+#endif
+#if defined(XXBYTE_USE_JSC)
+#  if XXBYTE_USE_JSC != XXBYTE_CONFIG_USE_JSC
+#    error "XXBYTE_USE_JSC conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_JSC XXBYTE_CONFIG_USE_JSC
+#endif
+#if defined(XXBYTE_USE_JAVACARD)
+#  if XXBYTE_USE_JAVACARD != XXBYTE_CONFIG_USE_JAVACARD
+#    error "XXBYTE_USE_JAVACARD conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_JAVACARD XXBYTE_CONFIG_USE_JAVACARD
+#endif
+#if defined(XXBYTE_USE_HASHLINK)
+#  if XXBYTE_USE_HASHLINK != XXBYTE_CONFIG_USE_HASHLINK
+#    error "XXBYTE_USE_HASHLINK conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_HASHLINK XXBYTE_CONFIG_USE_HASHLINK
+#endif
+#if defined(XXBYTE_USE_HARBOUR)
+#  if XXBYTE_USE_HARBOUR != XXBYTE_CONFIG_USE_HARBOUR
+#    error "XXBYTE_USE_HARBOUR conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_HARBOUR XXBYTE_CONFIG_USE_HARBOUR
+#endif
+#if defined(XXBYTE_USE_GLULX)
+#  if XXBYTE_USE_GLULX != XXBYTE_CONFIG_USE_GLULX
+#    error "XXBYTE_USE_GLULX conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_GLULX XXBYTE_CONFIG_USE_GLULX
+#endif
+#if defined(XXBYTE_USE_GAMEMAKER)
+#  if XXBYTE_USE_GAMEMAKER != XXBYTE_CONFIG_USE_GAMEMAKER
+#    error "XXBYTE_USE_GAMEMAKER conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_GAMEMAKER XXBYTE_CONFIG_USE_GAMEMAKER
+#endif
+#if defined(XXBYTE_USE_FAS)
+#  if XXBYTE_USE_FAS != XXBYTE_CONFIG_USE_FAS
+#    error "XXBYTE_USE_FAS conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_FAS XXBYTE_CONFIG_USE_FAS
+#endif
+#if defined(XXBYTE_USE_ELC)
+#  if XXBYTE_USE_ELC != XXBYTE_CONFIG_USE_ELC
+#    error "XXBYTE_USE_ELC conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_ELC XXBYTE_CONFIG_USE_ELC
+#endif
+#if defined(XXBYTE_USE_DART)
+#  if XXBYTE_USE_DART != XXBYTE_CONFIG_USE_DART
+#    error "XXBYTE_USE_DART conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_DART XXBYTE_CONFIG_USE_DART
+#endif
+#if defined(XXBYTE_USE_CFF)
+#  if XXBYTE_USE_CFF != XXBYTE_CONFIG_USE_CFF
+#    error "XXBYTE_USE_CFF conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_CFF XXBYTE_CONFIG_USE_CFF
+#endif
+#if defined(XXBYTE_USE_CBPF)
+#  if XXBYTE_USE_CBPF != XXBYTE_CONFIG_USE_CBPF
+#    error "XXBYTE_USE_CBPF conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_CBPF XXBYTE_CONFIG_USE_CBPF
+#endif
+#if defined(XXBYTE_USE_BTCSCRIPT)
+#  if XXBYTE_USE_BTCSCRIPT != XXBYTE_CONFIG_USE_BTCSCRIPT
+#    error "XXBYTE_USE_BTCSCRIPT conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_BTCSCRIPT XXBYTE_CONFIG_USE_BTCSCRIPT
+#endif
+#if defined(XXBYTE_USE_ANGELSCRIPT)
+#  if XXBYTE_USE_ANGELSCRIPT != XXBYTE_CONFIG_USE_ANGELSCRIPT
+#    error "XXBYTE_USE_ANGELSCRIPT conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_ANGELSCRIPT XXBYTE_CONFIG_USE_ANGELSCRIPT
+#endif
+#if defined(XXBYTE_USE_AMX)
+#  if XXBYTE_USE_AMX != XXBYTE_CONFIG_USE_AMX
+#    error "XXBYTE_USE_AMX conflicts with the configured xxbyte library"
+#  endif
+#else
+#  define XXBYTE_USE_AMX XXBYTE_CONFIG_USE_AMX
 #endif
 
 #endif

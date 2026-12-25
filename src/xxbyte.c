@@ -11,7 +11,7 @@ static const char *const status_names[] = {
 
 static const char *const family_names[XXBYTE_FAMILY_COUNT] = {
     "unknown", "dotnet", "dex",  "java",   "python",        "vb",     "wasm", "ebpf",  "lua",      "luajit",   "nsis", "ifps",    "evm", "ebc",
-    "yarv",    "avm2",   "avm1", "autoit", "installshield", "hermes", "beam", "ocaml", "gdscript", "squirrel", "php",  "quickjs", "v8",
+    "yarv",    "avm2",   "avm1", "autoit", "installshield", "hermes", "beam", "ocaml", "gdscript", "squirrel", "php",  "quickjs", "v8", "vba", "xlm", [XXBYTE_FAMILY_ZMACHINE] = "zmachine", [XXBYTE_FAMILY_TRUETYPE] = "truetype", [XXBYTE_FAMILY_TCL] = "tcl", [XXBYTE_FAMILY_SPIRV] = "spirv", [XXBYTE_FAMILY_SPIDERMONKEY] = "spidermonkey", [XXBYTE_FAMILY_SBPF] = "sbpf", [XXBYTE_FAMILY_PICKLE] = "pickle", [XXBYTE_FAMILY_NEKO] = "neko", [XXBYTE_FAMILY_MOVE] = "move", [XXBYTE_FAMILY_LUAU] = "luau", [XXBYTE_FAMILY_LLVMBC] = "llvmbc", [XXBYTE_FAMILY_LINGO] = "lingo", [XXBYTE_FAMILY_JSC] = "jsc", [XXBYTE_FAMILY_JAVACARD] = "javacard", [XXBYTE_FAMILY_HASHLINK] = "hashlink", [XXBYTE_FAMILY_HARBOUR] = "harbour", [XXBYTE_FAMILY_GLULX] = "glulx", [XXBYTE_FAMILY_GAMEMAKER] = "gamemaker", [XXBYTE_FAMILY_FAS] = "fas", [XXBYTE_FAMILY_ELC] = "elc", [XXBYTE_FAMILY_DART] = "dart", [XXBYTE_FAMILY_CFF] = "cff", [XXBYTE_FAMILY_CBPF] = "cbpf", [XXBYTE_FAMILY_BTCSCRIPT] = "btcscript", [XXBYTE_FAMILY_ANGELSCRIPT] = "angelscript", [XXBYTE_FAMILY_AMX] = "amx",
 };
 
 static const struct {
@@ -76,6 +76,93 @@ static const struct {
     {"qjs", XXBYTE_FAMILY_QUICKJS},
     {"v8", XXBYTE_FAMILY_V8},
     {"ignition", XXBYTE_FAMILY_V8},
+    {"vba", XXBYTE_FAMILY_VBA},
+    {"vbaproject", XXBYTE_FAMILY_VBA},
+    {"xlm", XXBYTE_FAMILY_XLM},
+    {"excel4", XXBYTE_FAMILY_XLM},
+    {"zmachine", XXBYTE_FAMILY_ZMACHINE},
+    {"zcode", XXBYTE_FAMILY_ZMACHINE},
+    {"z-machine", XXBYTE_FAMILY_ZMACHINE},
+    {"infocom", XXBYTE_FAMILY_ZMACHINE},
+    {"truetype", XXBYTE_FAMILY_TRUETYPE},
+    {"ttf", XXBYTE_FAMILY_TRUETYPE},
+    {"ttinstr", XXBYTE_FAMILY_TRUETYPE},
+    {"tcl", XXBYTE_FAMILY_TCL},
+    {"tclbc", XXBYTE_FAMILY_TCL},
+    {"spirv", XXBYTE_FAMILY_SPIRV},
+    {"spir-v", XXBYTE_FAMILY_SPIRV},
+    {"spv", XXBYTE_FAMILY_SPIRV},
+    {"spidermonkey", XXBYTE_FAMILY_SPIDERMONKEY},
+    {"mozjs", XXBYTE_FAMILY_SPIDERMONKEY},
+    {"jsop", XXBYTE_FAMILY_SPIDERMONKEY},
+    {"jsbytecode", XXBYTE_FAMILY_SPIDERMONKEY},
+    {"sbpf", XXBYTE_FAMILY_SBPF},
+    {"solana", XXBYTE_FAMILY_SBPF},
+    {"solana-sbpf", XXBYTE_FAMILY_SBPF},
+    {"pickle", XXBYTE_FAMILY_PICKLE},
+    {"pkl", XXBYTE_FAMILY_PICKLE},
+    {"pickletools", XXBYTE_FAMILY_PICKLE},
+    {"neko", XXBYTE_FAMILY_NEKO},
+    {"nekovm", XXBYTE_FAMILY_NEKO},
+    {"move", XXBYTE_FAMILY_MOVE},
+    {"mv", XXBYTE_FAMILY_MOVE},
+    {"movebc", XXBYTE_FAMILY_MOVE},
+    {"luau", XXBYTE_FAMILY_LUAU},
+    {"roblox", XXBYTE_FAMILY_LUAU},
+    {"llvmbc", XXBYTE_FAMILY_LLVMBC},
+    {"llvm", XXBYTE_FAMILY_LLVMBC},
+    {"bitcode", XXBYTE_FAMILY_LLVMBC},
+    {"llvm-bc", XXBYTE_FAMILY_LLVMBC},
+    {"bitstream", XXBYTE_FAMILY_LLVMBC},
+    {"lingo", XXBYTE_FAMILY_LINGO},
+    {"director", XXBYTE_FAMILY_LINGO},
+    {"lscr", XXBYTE_FAMILY_LINGO},
+    {"jsc", XXBYTE_FAMILY_JSC},
+    {"javascriptcore", XXBYTE_FAMILY_JSC},
+    {"webkit", XXBYTE_FAMILY_JSC},
+    {"javacard", XXBYTE_FAMILY_JAVACARD},
+    {"jcvm", XXBYTE_FAMILY_JAVACARD},
+    {"cap", XXBYTE_FAMILY_JAVACARD},
+    {"hashlink", XXBYTE_FAMILY_HASHLINK},
+    {"hl", XXBYTE_FAMILY_HASHLINK},
+    {"harbour", XXBYTE_FAMILY_HARBOUR},
+    {"hrb", XXBYTE_FAMILY_HARBOUR},
+    {"hbpcode", XXBYTE_FAMILY_HARBOUR},
+    {"glulx", XXBYTE_FAMILY_GLULX},
+    {"ulx", XXBYTE_FAMILY_GLULX},
+    {"gamemaker", XXBYTE_FAMILY_GAMEMAKER},
+    {"gml", XXBYTE_FAMILY_GAMEMAKER},
+    {"gmbc", XXBYTE_FAMILY_GAMEMAKER},
+    {"datawin", XXBYTE_FAMILY_GAMEMAKER},
+    {"undertale", XXBYTE_FAMILY_GAMEMAKER},
+    {"fas", XXBYTE_FAMILY_FAS},
+    {"autolisp", XXBYTE_FAMILY_FAS},
+    {"vlx", XXBYTE_FAMILY_FAS},
+    {"elc", XXBYTE_FAMILY_ELC},
+    {"emacs", XXBYTE_FAMILY_ELC},
+    {"elisp", XXBYTE_FAMILY_ELC},
+    {"emacs-lisp", XXBYTE_FAMILY_ELC},
+    {"dart", XXBYTE_FAMILY_DART},
+    {"dbc", XXBYTE_FAMILY_DART},
+    {"dart2bytecode", XXBYTE_FAMILY_DART},
+    {"dartbytecode", XXBYTE_FAMILY_DART},
+    {"cff", XXBYTE_FAMILY_CFF},
+    {"cff2", XXBYTE_FAMILY_CFF},
+    {"type2", XXBYTE_FAMILY_CFF},
+    {"charstring", XXBYTE_FAMILY_CFF},
+    {"cbpf", XXBYTE_FAMILY_CBPF},
+    {"classicbpf", XXBYTE_FAMILY_CBPF},
+    {"sock_filter", XXBYTE_FAMILY_CBPF},
+    {"seccomp", XXBYTE_FAMILY_CBPF},
+    {"btcscript", XXBYTE_FAMILY_BTCSCRIPT},
+    {"bitcoin", XXBYTE_FAMILY_BTCSCRIPT},
+    {"btc", XXBYTE_FAMILY_BTCSCRIPT},
+    {"tapscript", XXBYTE_FAMILY_BTCSCRIPT},
+    {"angelscript", XXBYTE_FAMILY_ANGELSCRIPT},
+    {"angelcode", XXBYTE_FAMILY_ANGELSCRIPT},
+    {"asbc", XXBYTE_FAMILY_ANGELSCRIPT},
+    {"amx", XXBYTE_FAMILY_AMX},
+    {"pawn", XXBYTE_FAMILY_AMX},
 };
 
 const char *xxbyte_version(void)
@@ -94,7 +181,7 @@ const char *xxbyte_status_string(xxbyte_status status)
 const char *xxbyte_family_name(xxbyte_family family)
 {
     if ((unsigned)family < XXBYTE_FAMILY_COUNT) {
-        return family_names[family];
+        return family_names[family] ? family_names[family] : family_names[0];
     }
     return family_names[0];
 }
@@ -179,6 +266,90 @@ const xxbyte_family_ops *xxbyte_get_ops(xxbyte_family family)
 #endif
 #if XXBYTE_USE_V8
         case XXBYTE_FAMILY_V8: return &xxbyte_v8_ops;
+#endif
+#if XXBYTE_USE_VBA
+        case XXBYTE_FAMILY_VBA: return &xxbyte_vba_ops;
+#endif
+#if XXBYTE_USE_XLM
+        case XXBYTE_FAMILY_XLM: return &xxbyte_xlm_ops;
+#endif
+#if XXBYTE_USE_ZMACHINE
+        case XXBYTE_FAMILY_ZMACHINE: return &xxbyte_zmachine_ops;
+#endif
+#if XXBYTE_USE_TRUETYPE
+        case XXBYTE_FAMILY_TRUETYPE: return &xxbyte_truetype_ops;
+#endif
+#if XXBYTE_USE_TCL
+        case XXBYTE_FAMILY_TCL: return &xxbyte_tcl_ops;
+#endif
+#if XXBYTE_USE_SPIRV
+        case XXBYTE_FAMILY_SPIRV: return &xxbyte_spirv_ops;
+#endif
+#if XXBYTE_USE_SPIDERMONKEY
+        case XXBYTE_FAMILY_SPIDERMONKEY: return &xxbyte_spidermonkey_ops;
+#endif
+#if XXBYTE_USE_SBPF
+        case XXBYTE_FAMILY_SBPF: return &xxbyte_sbpf_ops;
+#endif
+#if XXBYTE_USE_PICKLE
+        case XXBYTE_FAMILY_PICKLE: return &xxbyte_pickle_ops;
+#endif
+#if XXBYTE_USE_NEKO
+        case XXBYTE_FAMILY_NEKO: return &xxbyte_neko_ops;
+#endif
+#if XXBYTE_USE_MOVE
+        case XXBYTE_FAMILY_MOVE: return &xxbyte_move_ops;
+#endif
+#if XXBYTE_USE_LUAU
+        case XXBYTE_FAMILY_LUAU: return &xxbyte_luau_ops;
+#endif
+#if XXBYTE_USE_LLVMBC
+        case XXBYTE_FAMILY_LLVMBC: return &xxbyte_llvmbc_ops;
+#endif
+#if XXBYTE_USE_LINGO
+        case XXBYTE_FAMILY_LINGO: return &xxbyte_lingo_ops;
+#endif
+#if XXBYTE_USE_JSC
+        case XXBYTE_FAMILY_JSC: return &xxbyte_jsc_ops;
+#endif
+#if XXBYTE_USE_JAVACARD
+        case XXBYTE_FAMILY_JAVACARD: return &xxbyte_javacard_ops;
+#endif
+#if XXBYTE_USE_HASHLINK
+        case XXBYTE_FAMILY_HASHLINK: return &xxbyte_hashlink_ops;
+#endif
+#if XXBYTE_USE_HARBOUR
+        case XXBYTE_FAMILY_HARBOUR: return &xxbyte_harbour_ops;
+#endif
+#if XXBYTE_USE_GLULX
+        case XXBYTE_FAMILY_GLULX: return &xxbyte_glulx_ops;
+#endif
+#if XXBYTE_USE_GAMEMAKER
+        case XXBYTE_FAMILY_GAMEMAKER: return &xxbyte_gamemaker_ops;
+#endif
+#if XXBYTE_USE_FAS
+        case XXBYTE_FAMILY_FAS: return &xxbyte_fas_ops;
+#endif
+#if XXBYTE_USE_ELC
+        case XXBYTE_FAMILY_ELC: return &xxbyte_elc_ops;
+#endif
+#if XXBYTE_USE_DART
+        case XXBYTE_FAMILY_DART: return &xxbyte_dart_ops;
+#endif
+#if XXBYTE_USE_CFF
+        case XXBYTE_FAMILY_CFF: return &xxbyte_cff_ops;
+#endif
+#if XXBYTE_USE_CBPF
+        case XXBYTE_FAMILY_CBPF: return &xxbyte_cbpf_ops;
+#endif
+#if XXBYTE_USE_BTCSCRIPT
+        case XXBYTE_FAMILY_BTCSCRIPT: return &xxbyte_btcscript_ops;
+#endif
+#if XXBYTE_USE_ANGELSCRIPT
+        case XXBYTE_FAMILY_ANGELSCRIPT: return &xxbyte_angelscript_ops;
+#endif
+#if XXBYTE_USE_AMX
+        case XXBYTE_FAMILY_AMX: return &xxbyte_amx_ops;
 #endif
         default: return NULL;
     }

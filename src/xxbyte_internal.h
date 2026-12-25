@@ -132,6 +132,90 @@ extern const xxbyte_family_ops xxbyte_quickjs_ops;
 #if XXBYTE_USE_V8
 extern const xxbyte_family_ops xxbyte_v8_ops;
 #endif
+#if XXBYTE_USE_VBA
+extern const xxbyte_family_ops xxbyte_vba_ops;
+#endif
+#if XXBYTE_USE_XLM
+extern const xxbyte_family_ops xxbyte_xlm_ops;
+#endif
+#if XXBYTE_USE_ZMACHINE
+extern const xxbyte_family_ops xxbyte_zmachine_ops;
+#endif
+#if XXBYTE_USE_TRUETYPE
+extern const xxbyte_family_ops xxbyte_truetype_ops;
+#endif
+#if XXBYTE_USE_TCL
+extern const xxbyte_family_ops xxbyte_tcl_ops;
+#endif
+#if XXBYTE_USE_SPIRV
+extern const xxbyte_family_ops xxbyte_spirv_ops;
+#endif
+#if XXBYTE_USE_SPIDERMONKEY
+extern const xxbyte_family_ops xxbyte_spidermonkey_ops;
+#endif
+#if XXBYTE_USE_SBPF
+extern const xxbyte_family_ops xxbyte_sbpf_ops;
+#endif
+#if XXBYTE_USE_PICKLE
+extern const xxbyte_family_ops xxbyte_pickle_ops;
+#endif
+#if XXBYTE_USE_NEKO
+extern const xxbyte_family_ops xxbyte_neko_ops;
+#endif
+#if XXBYTE_USE_MOVE
+extern const xxbyte_family_ops xxbyte_move_ops;
+#endif
+#if XXBYTE_USE_LUAU
+extern const xxbyte_family_ops xxbyte_luau_ops;
+#endif
+#if XXBYTE_USE_LLVMBC
+extern const xxbyte_family_ops xxbyte_llvmbc_ops;
+#endif
+#if XXBYTE_USE_LINGO
+extern const xxbyte_family_ops xxbyte_lingo_ops;
+#endif
+#if XXBYTE_USE_JSC
+extern const xxbyte_family_ops xxbyte_jsc_ops;
+#endif
+#if XXBYTE_USE_JAVACARD
+extern const xxbyte_family_ops xxbyte_javacard_ops;
+#endif
+#if XXBYTE_USE_HASHLINK
+extern const xxbyte_family_ops xxbyte_hashlink_ops;
+#endif
+#if XXBYTE_USE_HARBOUR
+extern const xxbyte_family_ops xxbyte_harbour_ops;
+#endif
+#if XXBYTE_USE_GLULX
+extern const xxbyte_family_ops xxbyte_glulx_ops;
+#endif
+#if XXBYTE_USE_GAMEMAKER
+extern const xxbyte_family_ops xxbyte_gamemaker_ops;
+#endif
+#if XXBYTE_USE_FAS
+extern const xxbyte_family_ops xxbyte_fas_ops;
+#endif
+#if XXBYTE_USE_ELC
+extern const xxbyte_family_ops xxbyte_elc_ops;
+#endif
+#if XXBYTE_USE_DART
+extern const xxbyte_family_ops xxbyte_dart_ops;
+#endif
+#if XXBYTE_USE_CFF
+extern const xxbyte_family_ops xxbyte_cff_ops;
+#endif
+#if XXBYTE_USE_CBPF
+extern const xxbyte_family_ops xxbyte_cbpf_ops;
+#endif
+#if XXBYTE_USE_BTCSCRIPT
+extern const xxbyte_family_ops xxbyte_btcscript_ops;
+#endif
+#if XXBYTE_USE_ANGELSCRIPT
+extern const xxbyte_family_ops xxbyte_angelscript_ops;
+#endif
+#if XXBYTE_USE_AMX
+extern const xxbyte_family_ops xxbyte_amx_ops;
+#endif
 
 const xxbyte_family_ops *xxbyte_get_ops(xxbyte_family family);
 

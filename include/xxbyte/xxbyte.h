@@ -108,5 +108,89 @@
 #if XXBYTE_USE_V8
 #include "xxbyte_v8.h"
 #endif
+#if XXBYTE_USE_VBA
+#include "xxbyte_vba.h"
+#endif
+#if XXBYTE_USE_XLM
+#include "xxbyte_xlm.h"
+#endif
+#if XXBYTE_USE_ZMACHINE
+#include "xxbyte_zmachine.h"
+#endif
+#if XXBYTE_USE_TRUETYPE
+#include "xxbyte_truetype.h"
+#endif
+#if XXBYTE_USE_TCL
+#include "xxbyte_tcl.h"
+#endif
+#if XXBYTE_USE_SPIRV
+#include "xxbyte_spirv.h"
+#endif
+#if XXBYTE_USE_SPIDERMONKEY
+#include "xxbyte_spidermonkey.h"
+#endif
+#if XXBYTE_USE_SBPF
+#include "xxbyte_sbpf.h"
+#endif
+#if XXBYTE_USE_PICKLE
+#include "xxbyte_pickle.h"
+#endif
+#if XXBYTE_USE_NEKO
+#include "xxbyte_neko.h"
+#endif
+#if XXBYTE_USE_MOVE
+#include "xxbyte_move.h"
+#endif
+#if XXBYTE_USE_LUAU
+#include "xxbyte_luau.h"
+#endif
+#if XXBYTE_USE_LLVMBC
+#include "xxbyte_llvmbc.h"
+#endif
+#if XXBYTE_USE_LINGO
+#include "xxbyte_lingo.h"
+#endif
+#if XXBYTE_USE_JSC
+#include "xxbyte_jsc.h"
+#endif
+#if XXBYTE_USE_JAVACARD
+#include "xxbyte_javacard.h"
+#endif
+#if XXBYTE_USE_HASHLINK
+#include "xxbyte_hashlink.h"
+#endif
+#if XXBYTE_USE_HARBOUR
+#include "xxbyte_harbour.h"
+#endif
+#if XXBYTE_USE_GLULX
+#include "xxbyte_glulx.h"
+#endif
+#if XXBYTE_USE_GAMEMAKER
+#include "xxbyte_gamemaker.h"
+#endif
+#if XXBYTE_USE_FAS
+#include "xxbyte_fas.h"
+#endif
+#if XXBYTE_USE_ELC
+#include "xxbyte_elc.h"
+#endif
+#if XXBYTE_USE_DART
+#include "xxbyte_dart.h"
+#endif
+#if XXBYTE_USE_CFF
+#include "xxbyte_cff.h"
+#endif
+#if XXBYTE_USE_CBPF
+#include "xxbyte_cbpf.h"
+#endif
+#if XXBYTE_USE_BTCSCRIPT
+#include "xxbyte_btcscript.h"
+#endif
+#if XXBYTE_USE_ANGELSCRIPT
+#include "xxbyte_angelscript.h"
+#endif
+#if XXBYTE_USE_AMX
+#include "xxbyte_amx.h"
+#endif
 
 #endif

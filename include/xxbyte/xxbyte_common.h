@@ -63,10 +63,38 @@ typedef enum xxbyte_family {
     XXBYTE_FAMILY_SQUIRREL = 23,      /* Squirrel compiled scripts (cnut) */
     XXBYTE_FAMILY_PHP = 24,           /* PHP Zend VM opcodes (OPcache) */
     XXBYTE_FAMILY_QUICKJS = 25,       /* QuickJS bytecode */
-    XXBYTE_FAMILY_V8 = 26             /* V8 Ignition bytecode */
+    XXBYTE_FAMILY_V8 = 26             /* V8 Ignition bytecode */,
+    XXBYTE_FAMILY_VBA = 27            /* VBA (Office macro) p-code */,
+    XXBYTE_FAMILY_XLM = 28            /* Excel 4.0 macro (XLM) formula tokens */,
+    XXBYTE_FAMILY_ZMACHINE = 52 /* Z-machine story file code decoder */,
+    XXBYTE_FAMILY_TRUETYPE = 42 /* TrueType hinting instruction decoder */,
+    XXBYTE_FAMILY_TCL = 35 /* Tcl 8.6/9.0 bytecode decoder */,
+    XXBYTE_FAMILY_SPIRV = 44 /* SPIR-V module decoder */,
+    XXBYTE_FAMILY_SPIDERMONKEY = 38 /* SpiderMonkey bytecode decoder */,
+    XXBYTE_FAMILY_SBPF = 51 /* Solana sBPF (SBPFv0-v4 instructions, programs and ELF executables) decoder */,
+    XXBYTE_FAMILY_PICKLE = 41 /* Python pickle (protocols 0-5) decoder */,
+    XXBYTE_FAMILY_NEKO = 34 /* Neko VM bytecode (.n modules) */,
+    XXBYTE_FAMILY_MOVE = 50 /* Move bytecode (Diem/Aptos/Sui CompiledModule and CompiledScript, binary versions 1-5) decoder */,
+    XXBYTE_FAMILY_LUAU = 29 /* Luau (Roblox) bytecode */,
+    XXBYTE_FAMILY_LLVMBC = 45 /* LLVM bitcode (bitstream) decoder */,
+    XXBYTE_FAMILY_LINGO = 47 /* Director Lingo bytecode decoder */,
+    XXBYTE_FAMILY_JSC = 39 /* JavaScriptCore bytecode decoder */,
+    XXBYTE_FAMILY_JAVACARD = 31 /* Java Card bytecode (CAP files) */,
+    XXBYTE_FAMILY_HASHLINK = 33 /* HashLink bytecode (Haxe .hl modules) */,
+    XXBYTE_FAMILY_HARBOUR = 30 /* Harbour p-code decoder */,
+    XXBYTE_FAMILY_GLULX = 53 /* Glulx game file code decoder */,
+    XXBYTE_FAMILY_GAMEMAKER = 54 /* GameMaker VM bytecode (data.win CODE, bytecode 13-17) decoder */,
+    XXBYTE_FAMILY_FAS = 46 /* AutoLISP FAS bytecode (FAS files, VLX bundles) */,
+    XXBYTE_FAMILY_ELC = 37 /* Emacs Lisp byte-code (.elc) decoder */,
+    XXBYTE_FAMILY_DART = 40 /* Dart bytecode (dart2bytecode) decoder */,
+    XXBYTE_FAMILY_CFF = 43 /* CFF Type 2 and CFF2 charstring decoder */,
+    XXBYTE_FAMILY_CBPF = 48 /* classic BPF (BSD bpf, Linux socket filter and seccomp) decoder */,
+    XXBYTE_FAMILY_BTCSCRIPT = 49 /* Bitcoin Script decoder */,
+    XXBYTE_FAMILY_ANGELSCRIPT = 36 /* AngelScript bytecode decoder */,
+    XXBYTE_FAMILY_AMX = 32 /* Pawn AMX bytecode decoder */
 } xxbyte_family;
 
-#define XXBYTE_FAMILY_COUNT 27u
+#define XXBYTE_FAMILY_COUNT 55u
 
 typedef enum xxbyte_status {
     XXBYTE_STATUS_OK = 0,
@@ -234,7 +262,7 @@ XXBYTE_API int xxbyte_family_enabled(xxbyte_family family);
  * "bpf", "innosetup", "pascalscript", "ethereum", "efi", "ruby", "abc",
  * "actionscript", "swf", "as2", "a3x", "au3", "inx", "isscript", "hbc",
  * "erlang", "ocamlrun", "godot", "cnut", "opcache", "zend", "qjs" and
- * "ignition"; case-insensitive. Returns UNKNOWN otherwise. */
+ * "ignition" and "vbaproject" and "xlm", "zmachine", "truetype", "tcl", "spirv", "spidermonkey", "sbpf", "pickle", "neko", "move", "luau", "llvmbc", "lingo", "jsc", "javacard", "hashlink", "harbour", "glulx", "gamemaker", "fas", "elc", "dart", "cff", "cbpf", "btcscript", "angelscript", "amx"; case-insensitive. Returns UNKNOWN otherwise. */
 XXBYTE_API xxbyte_family xxbyte_family_from_name(const char *name);
 /* The default mode for family (the newest supported variant). */
 XXBYTE_API uint32_t xxbyte_default_mode(xxbyte_family family);
