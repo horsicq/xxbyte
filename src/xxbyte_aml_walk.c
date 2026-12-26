@@ -80,6 +80,16 @@ static uint64_t aml_hash_step(uint64_t h, const uint8_t *segment)
     return h ^ (h >> 29);
 }
 
+/* The distance between the probes of a hash: odd, so that the probes visit
+ * every slot of the table (a power of two), and taken from all the bits of
+ * the hash, so that names that share a first slot part ways after it. With
+ * a step of one, a table whose names were chosen to hash next to each other
+ * cost a walk of the whole run for every name (quadratic time). */
+static size_t aml_probe_step(uint64_t h)
+{
+    return (size_t)((h * UINT64_C(0xD6E8FEB86659FD93)) >> 32) | 1u;
+}
+
 static void aml_scope_rehash(aml_walk *w)
 {
     int32_t i;
@@ -93,13 +103,13 @@ static void aml_scope_rehash(aml_walk *w)
 /* The declaration of prefix[0..prefix_segments) + tail[0..tail_segments), with hash h. */
 static aml_def *aml_find(aml_walk *w, uint64_t h, const uint8_t *prefix, size_t prefix_segments, const uint8_t *tail, size_t tail_segments)
 {
-    size_t mask, at;
+    size_t mask, at, step = aml_probe_step(h);
 
     if (w->slot_count == 0) {
         return NULL;
     }
     mask = w->slot_count - 1;
-    for (at = (size_t)h & mask;; at = (at + 1) & mask) {
+    for (at = (size_t)h & mask;; at = (at + step) & mask) {
         aml_def *d;
         if (w->slots[at] == 0) {
             return NULL;
@@ -122,9 +132,9 @@ static int aml_rehash(aml_walk *w, size_t slot_count)
     }
     memset(slots, 0, slot_count * sizeof(*slots));
     for (i = 0; i < w->def_count; ++i) {
-        size_t at = (size_t)w->defs[i].hash & (slot_count - 1);
+        size_t at = (size_t)w->defs[i].hash & (slot_count - 1), step = aml_probe_step(w->defs[i].hash);
         while (slots[at] != 0) {
-            at = (at + 1) & (slot_count - 1);
+            at = (at + step) & (slot_count - 1);
         }
         slots[at] = (uint32_t)(i + 1);
     }
@@ -193,9 +203,9 @@ static void aml_define(aml_walk *w, const uint8_t *path, size_t segments, uint8_
     memcpy(w->keys + w->keys_size, path, segments * 4);
     w->keys_size += segments * 4;
     {
-        size_t at = (size_t)h & (w->slot_count - 1);
+        size_t at = (size_t)h & (w->slot_count - 1), step = aml_probe_step(h);
         while (w->slots[at] != 0) {
-            at = (at + 1) & (w->slot_count - 1);
+            at = (at + step) & (w->slot_count - 1);
         }
         w->slots[at] = (uint32_t)(w->def_count + 1);
     }

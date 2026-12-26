@@ -19,6 +19,7 @@
 #define MAX_INDENT 16u
 #define STRING_COMMENT_LIMIT 64u
 #define STRING_LIST_LIMIT 256u
+#define STRING_DUPLICATE_LIMIT 32u /* a duplicate block is 3 bytes: its text is listed short */
 
 #define PACKAGE_FORMS 0x02u
 #define PACKAGE_STRINGS 0x04u
@@ -27,17 +28,39 @@
 /* One string of a string package: text bytes at offset (without the
  * terminator). */
 typedef struct ifr_string {
+    uint32_t id;
     uint32_t offset;
     uint32_t size;
     uint8_t ucs2;
-    uint8_t set;
+    uint8_t duplicate; /* named by a duplicate block */
 } ifr_string;
 
+/* The strings of a package that have a text, by ascending id. The table
+ * holds one entry per string, not one per id: skip blocks cost nothing. */
 typedef struct ifr_strings {
     const uint8_t *data; /* the package */
-    ifr_string *table;   /* indexed by string id; NULL when there is none */
-    uint32_t count;      /* ids 0 .. count - 1 */
+    ifr_string *table;   /* NULL when there is none */
+    uint32_t count;      /* entries */
 } ifr_strings;
+
+/* The entry of a string id among table[0 .. count), or NULL. */
+static const ifr_string *find_string(const ifr_string *table, uint32_t count, uint32_t id)
+{
+    uint32_t low = 0, high = count;
+
+    while (low < high) {
+        uint32_t middle = low + (high - low) / 2u;
+        if (table[middle].id == id) {
+            return &table[middle];
+        }
+        if (table[middle].id < id) {
+            low = middle + 1u;
+        } else {
+            high = middle;
+        }
+    }
+    return NULL;
+}
 
 static const char *package_type_name(uint32_t type)
 {
@@ -98,13 +121,15 @@ static size_t text_length(const uint8_t *data, size_t size, size_t at, int ucs2)
 
 /*
  * Walks the string blocks of the string package pkg[0 .. size). With
- * table not NULL fills table[id] for id < capacity. Returns the number of
- * ids (the highest id + 1); stops quietly at damage.
+ * table not NULL fills table[0 .. capacity) with the strings in id order.
+ * Returns the number of entries (with table NULL an upper bound: every
+ * duplicate block is counted); stops quietly at damage.
  */
 static uint32_t walk_strings(const uint8_t *pkg, size_t size, ifr_string *table, uint32_t capacity)
 {
     size_t at;
     uint32_t id = 1;
+    uint32_t entries = 0;
 
     if (size < 47u) {
         return 0;
@@ -139,14 +164,16 @@ static uint32_t walk_strings(const uint8_t *pkg, size_t size, ifr_string *table,
             for (; count != 0 && id <= 0xFFFFu; --count, ++id) {
                 size_t length = text_length(pkg, size, at, ucs2);
                 if (length == SIZE_MAX) {
-                    return id;
+                    return entries;
                 }
-                if (table != NULL && id < capacity) {
-                    table[id].offset = (uint32_t)at;
-                    table[id].size = (uint32_t)length;
-                    table[id].ucs2 = (uint8_t)ucs2;
-                    table[id].set = 1;
+                if (table != NULL && entries < capacity) {
+                    table[entries].id = id;
+                    table[entries].offset = (uint32_t)at;
+                    table[entries].size = (uint32_t)length;
+                    table[entries].ucs2 = (uint8_t)ucs2;
+                    table[entries].duplicate = 0;
                 }
+                ++entries;
                 at += length + (ucs2 ? 2u : 1u);
             }
             if (count != 0) {
@@ -158,8 +185,16 @@ static uint32_t walk_strings(const uint8_t *pkg, size_t size, ifr_string *table,
                 break;
             }
             other = xxbyte_u16le(pkg + at + 1u);
-            if (table != NULL && id < capacity && other < id) {
-                table[id] = table[other];
+            if (table == NULL) {
+                ++entries;
+            } else if (entries < capacity && other < id) {
+                const ifr_string *source = find_string(table, entries, other);
+                if (source != NULL) {
+                    table[entries] = *source;
+                    table[entries].id = id;
+                    table[entries].duplicate = 1;
+                    ++entries;
+                }
             }
             ++id;
             at += 3u;
@@ -190,7 +225,7 @@ static uint32_t walk_strings(const uint8_t *pkg, size_t size, ifr_string *table,
             break;
         }
     }
-    return id > 0x10000u ? 0x10000u : id;
+    return entries;
 }
 
 static void strings_free(ifr_strings *s)
@@ -208,7 +243,7 @@ static int strings_load(ifr_strings *s, const uint8_t *pkg, size_t size)
     s->data = pkg;
     s->table = NULL;
     s->count = 0;
-    if (count <= 1u) {
+    if (count == 0) {
         return 1;
     }
     s->table = (ifr_string *)xx_mem_alloc((size_t)count * sizeof(ifr_string));
@@ -216,15 +251,13 @@ static int strings_load(ifr_strings *s, const uint8_t *pkg, size_t size)
         return 0;
     }
     memset(s->table, 0, (size_t)count * sizeof(ifr_string));
-    s->count = count;
-    (void)walk_strings(pkg, size, s->table, count);
+    s->count = walk_strings(pkg, size, s->table, count);
     return 1;
 }
 
 /* Appends the text of one string, quoted, at most limit characters. */
-static int put_string(xx_buf_t *out, const ifr_strings *s, uint32_t id, uint32_t limit)
+static int put_string(xx_buf_t *out, const ifr_strings *s, const ifr_string *e, uint32_t limit)
 {
-    const ifr_string *e = &s->table[id];
     const uint8_t *p = s->data + e->offset;
     uint32_t step = e->ucs2 ? 2u : 1u;
     uint32_t i;
@@ -365,8 +398,13 @@ static int put_comment(xx_buf_t *out, const uint8_t *code, const ifr_strings *st
     }
     for (i = 0; i < p.field_count; ++i) {
         const xxbyte_ifr_field *f = &p.fields[i];
+        const ifr_string *e;
         uint32_t j;
-        if (f->type != 's' || f->value == 0 || f->value >= strings->count || !strings->table[f->value].set) {
+        if (f->type != 's' || f->value == 0) {
+            continue;
+        }
+        e = find_string(strings->table, strings->count, (uint32_t)f->value);
+        if (e == NULL) {
             continue;
         }
         if (!xx_buf_append_str(out, any ? ", " : "  ; ")) {
@@ -377,7 +415,7 @@ static int put_comment(xx_buf_t *out, const uint8_t *code, const ifr_strings *st
                 return 0;
             }
         }
-        if (!xx_buf_append_char(out, '=') || !put_string(out, strings, (uint32_t)f->value, STRING_COMMENT_LIMIT)) {
+        if (!xx_buf_append_char(out, '=') || !put_string(out, strings, e, STRING_COMMENT_LIMIT)) {
             return 0;
         }
         any = 1;
@@ -477,13 +515,14 @@ static void package_language(const uint8_t *pkg, size_t size, char language[32])
 static xxbyte_status list_strings(const uint8_t *pkg, size_t size, xx_buf_t *out)
 {
     ifr_strings s;
-    uint32_t id;
+    uint32_t i;
 
     if (!strings_load(&s, pkg, size)) {
         return XXBYTE_STATUS_OUT_OF_MEMORY;
     }
-    for (id = 1; id < s.count; ++id) {
-        if (s.table[id].set && (!xx_buf_appendf(out, ";   0x%04X ", (unsigned)id) || !put_string(out, &s, id, STRING_LIST_LIMIT) || !xx_buf_append_char(out, '\n'))) {
+    for (i = 0; i < s.count; ++i) {
+        const ifr_string *e = &s.table[i];
+        if (!xx_buf_appendf(out, ";   0x%04X ", (unsigned)e->id) || !put_string(out, &s, e, STRING_LIST_LIMIT) || !xx_buf_append_char(out, '\n')) {
             strings_free(&s);
             return XXBYTE_STATUS_OUT_OF_MEMORY;
         }
