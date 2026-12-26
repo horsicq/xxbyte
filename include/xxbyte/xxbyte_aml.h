@@ -260,6 +260,10 @@ typedef struct xxbyte_aml_stats {
 #define XXBYTE_AML_MAX_DEPTH 1024u
 /* A scope path longer than this many segments is not tracked. */
 #define XXBYTE_AML_MAX_PATH 64u
+/* The most '^' prefixes of a NameString; a longer run is not a name
+ * (XXBYTE_STATUS_INVALID_INSTRUCTION). The grammar sets no limit, but a
+ * decoder that reads any run makes a sweep over a megabyte of '^' quadratic. */
+#define XXBYTE_AML_MAX_PREFIXES 255u
 
 /*
  * Walks the term list aml[0..size) (the body of a table, after its 36-byte

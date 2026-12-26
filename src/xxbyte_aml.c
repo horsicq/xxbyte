@@ -270,10 +270,9 @@ xxbyte_status xxbyte_aml_name_read(const uint8_t *code, size_t size, xxbyte_aml_
         at = 1;
     } else {
         while (at < size && code[at] == '^') {
-            ++at;
-        }
-        if (at > 0x0FFFFFFFu) {
-            return XXBYTE_STATUS_INVALID_INSTRUCTION;
+            if (++at > XXBYTE_AML_MAX_PREFIXES) {
+                return XXBYTE_STATUS_INVALID_INSTRUCTION;
+            }
         }
         name->prefixes = (uint32_t)at;
     }
@@ -428,7 +427,9 @@ xxbyte_status xxbyte_aml_encode_name(const char *text, size_t length, uint8_t *n
     } else {
         while (at < length && text[at] == '^') {
             AML_OUT('^');
-            ++at;
+            if (++at > XXBYTE_AML_MAX_PREFIXES) {
+                return XXBYTE_STATUS_INVALID_INSTRUCTION;
+            }
         }
     }
     if (at < length && text[at] == '<') {

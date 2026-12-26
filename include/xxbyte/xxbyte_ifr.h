@@ -175,7 +175,9 @@ XXBYTE_API const char *xxbyte_ifr_type_layout(uint32_t type);
  *   - an HII package list (EFI_HII_PACKAGE_LIST_HEADER: GUID, 32-bit
  *     length, then packages up to EFI_HII_PACKAGE_END): every package gets
  *     a "; package" line; forms packages (type 0x02) are listed opcode by
- *     opcode, string packages (type 0x04) as "; 0xID "text"" lines;
+ *     opcode, string packages (type 0x04) as "; 0xID "text"" lines (at
+ *     most 256 characters of a string, and 32 of one that a duplicate
+ *     block repeats; a cut text ends in "...");
  *   - a single forms package (EFI_HII_PACKAGE_HEADER with type 0x02 whose
  *     24-bit length is the file size);
  *   - otherwise a raw IFR opcode stream.

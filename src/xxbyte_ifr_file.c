@@ -522,7 +522,7 @@ static xxbyte_status list_strings(const uint8_t *pkg, size_t size, xx_buf_t *out
     }
     for (i = 0; i < s.count; ++i) {
         const ifr_string *e = &s.table[i];
-        if (!xx_buf_appendf(out, ";   0x%04X ", (unsigned)e->id) || !put_string(out, &s, e, STRING_LIST_LIMIT) || !xx_buf_append_char(out, '\n')) {
+        if (!xx_buf_appendf(out, ";   0x%04X ", (unsigned)e->id) || !put_string(out, &s, e, e->duplicate ? STRING_DUPLICATE_LIMIT : STRING_LIST_LIMIT) || !xx_buf_append_char(out, '\n')) {
             strings_free(&s);
             return XXBYTE_STATUS_OUT_OF_MEMORY;
         }
