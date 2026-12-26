@@ -66,6 +66,9 @@ typedef enum xxbyte_family {
     XXBYTE_FAMILY_V8 = 26             /* V8 Ignition bytecode */,
     XXBYTE_FAMILY_VBA = 27            /* VBA (Office macro) p-code */,
     XXBYTE_FAMILY_XLM = 28            /* Excel 4.0 macro (XLM) formula tokens */,
+    XXBYTE_FAMILY_IFR = 57 /* UEFI HII IFR (forms package opcode) decoder */,
+    XXBYTE_FAMILY_FCODE = 56 /* Open Firmware FCode (IEEE 1275) decoder */,
+    XXBYTE_FAMILY_AML = 55 /* ACPI Machine Language (AML) decoder */,
     XXBYTE_FAMILY_ZMACHINE = 52 /* Z-machine story file code decoder */,
     XXBYTE_FAMILY_TRUETYPE = 42 /* TrueType hinting instruction decoder */,
     XXBYTE_FAMILY_TCL = 35 /* Tcl 8.6/9.0 bytecode decoder */,
@@ -94,7 +97,7 @@ typedef enum xxbyte_family {
     XXBYTE_FAMILY_AMX = 32 /* Pawn AMX bytecode decoder */
 } xxbyte_family;
 
-#define XXBYTE_FAMILY_COUNT 55u
+#define XXBYTE_FAMILY_COUNT 58u
 
 typedef enum xxbyte_status {
     XXBYTE_STATUS_OK = 0,
@@ -262,7 +265,7 @@ XXBYTE_API int xxbyte_family_enabled(xxbyte_family family);
  * "bpf", "innosetup", "pascalscript", "ethereum", "efi", "ruby", "abc",
  * "actionscript", "swf", "as2", "a3x", "au3", "inx", "isscript", "hbc",
  * "erlang", "ocamlrun", "godot", "cnut", "opcache", "zend", "qjs" and
- * "ignition" and "vbaproject" and "xlm", "zmachine", "truetype", "tcl", "spirv", "spidermonkey", "sbpf", "pickle", "neko", "move", "luau", "llvmbc", "lingo", "jsc", "javacard", "hashlink", "harbour", "glulx", "gamemaker", "fas", "elc", "dart", "cff", "cbpf", "btcscript", "angelscript", "amx"; case-insensitive. Returns UNKNOWN otherwise. */
+ * "ignition" and "vbaproject" and "xlm", "ifr", "fcode", "aml", "zmachine", "truetype", "tcl", "spirv", "spidermonkey", "sbpf", "pickle", "neko", "move", "luau", "llvmbc", "lingo", "jsc", "javacard", "hashlink", "harbour", "glulx", "gamemaker", "fas", "elc", "dart", "cff", "cbpf", "btcscript", "angelscript", "amx"; case-insensitive. Returns UNKNOWN otherwise. */
 XXBYTE_API xxbyte_family xxbyte_family_from_name(const char *name);
 /* The default mode for family (the newest supported variant). */
 XXBYTE_API uint32_t xxbyte_default_mode(xxbyte_family family);

@@ -53,7 +53,7 @@ endif()
 # builds only the .NET and Dalvik decoders.
 set(_xxbyte_all_families
     DOTNET DEX JAVA PYTHON VB WASM EBPF LUA LUAJIT NSIS IFPS EVM EBC YARV AVM2
-    AVM1 AUTOIT INSTALLSHIELD HERMES BEAM OCAML GDSCRIPT SQUIRREL PHP QUICKJS V8 VBA XLM AMX ANGELSCRIPT BTCSCRIPT CBPF CFF DART ELC FAS GAMEMAKER GLULX HARBOUR HASHLINK JAVACARD JSC LINGO LLVMBC LUAU MOVE NEKO PICKLE SBPF SPIDERMONKEY SPIRV TCL TRUETYPE ZMACHINE)
+    AVM1 AUTOIT INSTALLSHIELD HERMES BEAM OCAML GDSCRIPT SQUIRREL PHP QUICKJS V8 VBA XLM AMX ANGELSCRIPT BTCSCRIPT CBPF CFF DART ELC FAS GAMEMAKER GLULX HARBOUR HASHLINK JAVACARD JSC LINGO LLVMBC LUAU MOVE NEKO PICKLE SBPF SPIDERMONKEY SPIRV TCL TRUETYPE ZMACHINE AML FCODE IFR)
 option(XXBYTE_USE_DOTNET "Build the .NET CIL (MSIL) decoder" ON)
 option(XXBYTE_USE_DEX "Build the Dalvik (DEX) decoder" ON)
 option(XXBYTE_USE_JAVA "Build the JVM (Java class) decoder" ON)
@@ -82,6 +82,9 @@ option(XXBYTE_USE_QUICKJS "Build the QuickJS bytecode decoder" ON)
 option(XXBYTE_USE_V8 "Build the V8 Ignition bytecode decoder" ON)
 option(XXBYTE_USE_VBA "Build the VBA (Office macro) p-code decoder" ON)
 option(XXBYTE_USE_XLM "Build the Excel 4.0 macro (XLM) formula decoder" ON)
+option(XXBYTE_USE_IFR "UEFI HII IFR (forms package opcode) decoder" ON)
+option(XXBYTE_USE_FCODE "Open Firmware FCode (IEEE 1275) decoder" ON)
+option(XXBYTE_USE_AML "ACPI Machine Language (AML) decoder" ON)
 option(XXBYTE_USE_ZMACHINE "Z-machine story file code decoder" ON)
 option(XXBYTE_USE_TRUETYPE "TrueType hinting instruction decoder" ON)
 option(XXBYTE_USE_TCL "Tcl 8.6/9.0 bytecode decoder" ON)
@@ -285,6 +288,9 @@ target_link_libraries(xxbyte PUBLIC $<BUILD_INTERFACE:xxfclib::xxfclib> $<INSTAL
 set_target_properties(xxbyte PROPERTIES XXBYTE_VB_RECIPE_API 1 XXBYTE_VB_ENABLED ${XXBYTE_CONFIG_USE_VB})
 set_target_properties(xxbyte PROPERTIES XXBYTE_VBA_API 1 XXBYTE_VBA_ENABLED ${XXBYTE_CONFIG_USE_VBA})
 set_target_properties(xxbyte PROPERTIES XXBYTE_XLM_API 1 XXBYTE_XLM_ENABLED ${XXBYTE_CONFIG_USE_XLM})
+set_target_properties(xxbyte PROPERTIES XXBYTE_IFR_API 1 XXBYTE_IFR_ENABLED ${XXBYTE_CONFIG_USE_IFR})
+set_target_properties(xxbyte PROPERTIES XXBYTE_FCODE_API 1 XXBYTE_FCODE_ENABLED ${XXBYTE_CONFIG_USE_FCODE})
+set_target_properties(xxbyte PROPERTIES XXBYTE_AML_API 1 XXBYTE_AML_ENABLED ${XXBYTE_CONFIG_USE_AML})
 set_target_properties(xxbyte PROPERTIES XXBYTE_ZMACHINE_API 1 XXBYTE_ZMACHINE_ENABLED ${XXBYTE_CONFIG_USE_ZMACHINE})
 set_target_properties(xxbyte PROPERTIES XXBYTE_TRUETYPE_API 1 XXBYTE_TRUETYPE_ENABLED ${XXBYTE_CONFIG_USE_TRUETYPE})
 set_target_properties(xxbyte PROPERTIES XXBYTE_TCL_API 1 XXBYTE_TCL_ENABLED ${XXBYTE_CONFIG_USE_TCL})
@@ -975,6 +981,59 @@ if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_ZMACHINE)
             "${CMAKE_CURRENT_SOURCE_DIR}/tools/zmachine/zmachine_oracle_diff.py" --sweep $<TARGET_FILE:xxbyte_zmachine_sweep>
             --txd "${XXBYTE_ZMACHINE_TXD}" --work "${CMAKE_CURRENT_BINARY_DIR}/zmachine_oracle" --stories 40)
         set_tests_properties(xxbyte_zmachine_oracle PROPERTIES TIMEOUT 3600 LABELS "zmachine;oracle")
+    endif()
+endif()
+
+if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_AML)
+    add_executable(xxbyte_aml_sweep tools/aml/aml_sweep.c)
+    target_compile_features(xxbyte_aml_sweep PRIVATE c_std_11)
+    target_link_libraries(xxbyte_aml_sweep PRIVATE xxbyte::xxbyte)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        # spec-only: tables built by tools/aml/make_aml.py straight from the ACPI 6.5 grammar
+        add_test(NAME xxbyte_aml_generated COMMAND "${Python3_EXECUTABLE}" -I -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/aml/aml_check.py" --sweep $<TARGET_FILE:xxbyte_aml_sweep>
+            --work "${CMAKE_CURRENT_BINARY_DIR}/aml_generated" --tables 300)
+        set_tests_properties(xxbyte_aml_generated PROPERTIES TIMEOUT 1800 LABELS "aml")
+        # random and damaged tables (no oracle); meant for ASAN/UBSAN builds
+        add_test(NAME xxbyte_aml_fuzz COMMAND "${Python3_EXECUTABLE}" -I -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/aml/aml_check.py" --sweep $<TARGET_FILE:xxbyte_aml_sweep>
+            --work "${CMAKE_CURRENT_BINARY_DIR}/aml_fuzz" --fuzz 4000)
+        set_tests_properties(xxbyte_aml_fuzz PROPERTIES TIMEOUT 1800 LABELS "aml;fuzz")
+    endif()
+    # Differential check against iasl (ACPICA, run as a black box; see tools/aml/README.md).
+    set(XXBYTE_AML_IASL "" CACHE FILEPATH "iasl executable (optional)")
+    if(XXBYTE_AML_IASL AND Python3_Interpreter_FOUND)
+        add_test(NAME xxbyte_aml_iasl COMMAND "${Python3_EXECUTABLE}" -I -B
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/aml/aml_iasl_diff.py" --sweep $<TARGET_FILE:xxbyte_aml_sweep>
+            --iasl "${XXBYTE_AML_IASL}" --work "${CMAKE_CURRENT_BINARY_DIR}/aml_iasl" --files 60)
+        set_tests_properties(xxbyte_aml_iasl PROPERTIES TIMEOUT 3600 LABELS "aml;oracle")
+    endif()
+endif()
+
+if(XXBYTE_BUILD_TESTS AND _xxbyte_enable_FCODE AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tools/fcode/generate_tables.py")
+    find_package(Python3 QUIET COMPONENTS Interpreter)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME xxbyte_fcode_tables_current COMMAND "${Python3_EXECUTABLE}" -I
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/fcode/generate_tables.py" --check)
+    endif()
+    add_executable(xxbyte_fcode_sweep tools/fcode/fcode_sweep.c)
+    target_compile_features(xxbyte_fcode_sweep PRIVATE c_std_11)
+    target_link_libraries(xxbyte_fcode_sweep PRIVATE xxbyte::xxbyte)
+    # random and damaged FCode programs and PCI ROM images (no oracle); meant for ASAN/UBSAN builds
+    add_executable(xxbyte_fcode_fuzz tools/fcode/fcode_fuzz.c)
+    target_compile_features(xxbyte_fcode_fuzz PRIVATE c_std_11)
+    target_link_libraries(xxbyte_fcode_fuzz PRIVATE xxbyte::xxbyte)
+    add_test(NAME xxbyte_fcode_fuzz COMMAND xxbyte_fcode_fuzz 40000)
+    set_tests_properties(xxbyte_fcode_fuzz PROPERTIES TIMEOUT 1800 LABELS "fcode;fuzz")
+    # fcode-utils' detok and toke (GPL) run only as external black-box checkers.
+    set(XXBYTE_FCODE_DETOK "" CACHE FILEPATH "fcode-utils detok executable (optional)")
+    set(XXBYTE_FCODE_TOKE "" CACHE FILEPATH "fcode-utils toke executable (optional)")
+    if(XXBYTE_FCODE_DETOK AND Python3_Interpreter_FOUND)
+        add_test(NAME xxbyte_fcode_detok_differential COMMAND "${Python3_EXECUTABLE}" -I
+            "${CMAKE_CURRENT_SOURCE_DIR}/tools/fcode/fcode_detok_diff.py" --sweep $<TARGET_FILE:xxbyte_fcode_sweep>
+            --detok "${XXBYTE_FCODE_DETOK}" --toke "${XXBYTE_FCODE_TOKE}" --work "${CMAKE_CURRENT_BINARY_DIR}/fcode-detok" --count 2000)
+        set_tests_properties(xxbyte_fcode_detok_differential PROPERTIES TIMEOUT 3600 LABELS "fcode;oracle")
     endif()
 endif()
 

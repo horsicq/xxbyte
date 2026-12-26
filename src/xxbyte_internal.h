@@ -138,6 +138,15 @@ extern const xxbyte_family_ops xxbyte_vba_ops;
 #if XXBYTE_USE_XLM
 extern const xxbyte_family_ops xxbyte_xlm_ops;
 #endif
+#if XXBYTE_USE_IFR
+extern const xxbyte_family_ops xxbyte_ifr_ops;
+#endif
+#if XXBYTE_USE_FCODE
+extern const xxbyte_family_ops xxbyte_fcode_ops;
+#endif
+#if XXBYTE_USE_AML
+extern const xxbyte_family_ops xxbyte_aml_ops;
+#endif
 #if XXBYTE_USE_ZMACHINE
 extern const xxbyte_family_ops xxbyte_zmachine_ops;
 #endif

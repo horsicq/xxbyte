@@ -11,7 +11,7 @@ static const char *const status_names[] = {
 
 static const char *const family_names[XXBYTE_FAMILY_COUNT] = {
     "unknown", "dotnet", "dex",  "java",   "python",        "vb",     "wasm", "ebpf",  "lua",      "luajit",   "nsis", "ifps",    "evm", "ebc",
-    "yarv",    "avm2",   "avm1", "autoit", "installshield", "hermes", "beam", "ocaml", "gdscript", "squirrel", "php",  "quickjs", "v8", "vba", "xlm", [XXBYTE_FAMILY_ZMACHINE] = "zmachine", [XXBYTE_FAMILY_TRUETYPE] = "truetype", [XXBYTE_FAMILY_TCL] = "tcl", [XXBYTE_FAMILY_SPIRV] = "spirv", [XXBYTE_FAMILY_SPIDERMONKEY] = "spidermonkey", [XXBYTE_FAMILY_SBPF] = "sbpf", [XXBYTE_FAMILY_PICKLE] = "pickle", [XXBYTE_FAMILY_NEKO] = "neko", [XXBYTE_FAMILY_MOVE] = "move", [XXBYTE_FAMILY_LUAU] = "luau", [XXBYTE_FAMILY_LLVMBC] = "llvmbc", [XXBYTE_FAMILY_LINGO] = "lingo", [XXBYTE_FAMILY_JSC] = "jsc", [XXBYTE_FAMILY_JAVACARD] = "javacard", [XXBYTE_FAMILY_HASHLINK] = "hashlink", [XXBYTE_FAMILY_HARBOUR] = "harbour", [XXBYTE_FAMILY_GLULX] = "glulx", [XXBYTE_FAMILY_GAMEMAKER] = "gamemaker", [XXBYTE_FAMILY_FAS] = "fas", [XXBYTE_FAMILY_ELC] = "elc", [XXBYTE_FAMILY_DART] = "dart", [XXBYTE_FAMILY_CFF] = "cff", [XXBYTE_FAMILY_CBPF] = "cbpf", [XXBYTE_FAMILY_BTCSCRIPT] = "btcscript", [XXBYTE_FAMILY_ANGELSCRIPT] = "angelscript", [XXBYTE_FAMILY_AMX] = "amx",
+    "yarv",    "avm2",   "avm1", "autoit", "installshield", "hermes", "beam", "ocaml", "gdscript", "squirrel", "php",  "quickjs", "v8", "vba", "xlm", [XXBYTE_FAMILY_IFR] = "ifr", [XXBYTE_FAMILY_FCODE] = "fcode", [XXBYTE_FAMILY_AML] = "aml", [XXBYTE_FAMILY_ZMACHINE] = "zmachine", [XXBYTE_FAMILY_TRUETYPE] = "truetype", [XXBYTE_FAMILY_TCL] = "tcl", [XXBYTE_FAMILY_SPIRV] = "spirv", [XXBYTE_FAMILY_SPIDERMONKEY] = "spidermonkey", [XXBYTE_FAMILY_SBPF] = "sbpf", [XXBYTE_FAMILY_PICKLE] = "pickle", [XXBYTE_FAMILY_NEKO] = "neko", [XXBYTE_FAMILY_MOVE] = "move", [XXBYTE_FAMILY_LUAU] = "luau", [XXBYTE_FAMILY_LLVMBC] = "llvmbc", [XXBYTE_FAMILY_LINGO] = "lingo", [XXBYTE_FAMILY_JSC] = "jsc", [XXBYTE_FAMILY_JAVACARD] = "javacard", [XXBYTE_FAMILY_HASHLINK] = "hashlink", [XXBYTE_FAMILY_HARBOUR] = "harbour", [XXBYTE_FAMILY_GLULX] = "glulx", [XXBYTE_FAMILY_GAMEMAKER] = "gamemaker", [XXBYTE_FAMILY_FAS] = "fas", [XXBYTE_FAMILY_ELC] = "elc", [XXBYTE_FAMILY_DART] = "dart", [XXBYTE_FAMILY_CFF] = "cff", [XXBYTE_FAMILY_CBPF] = "cbpf", [XXBYTE_FAMILY_BTCSCRIPT] = "btcscript", [XXBYTE_FAMILY_ANGELSCRIPT] = "angelscript", [XXBYTE_FAMILY_AMX] = "amx",
 };
 
 static const struct {
@@ -80,6 +80,17 @@ static const struct {
     {"vbaproject", XXBYTE_FAMILY_VBA},
     {"xlm", XXBYTE_FAMILY_XLM},
     {"excel4", XXBYTE_FAMILY_XLM},
+    {"ifr", XXBYTE_FAMILY_IFR},
+    {"hii", XXBYTE_FAMILY_IFR},
+    {"uefi-ifr", XXBYTE_FAMILY_IFR},
+    {"fcode", XXBYTE_FAMILY_FCODE},
+    {"openfirmware", XXBYTE_FAMILY_FCODE},
+    {"ieee1275", XXBYTE_FAMILY_FCODE},
+    {"forth-fcode", XXBYTE_FAMILY_FCODE},
+    {"aml", XXBYTE_FAMILY_AML},
+    {"acpi", XXBYTE_FAMILY_AML},
+    {"dsdt", XXBYTE_FAMILY_AML},
+    {"ssdt", XXBYTE_FAMILY_AML},
     {"zmachine", XXBYTE_FAMILY_ZMACHINE},
     {"zcode", XXBYTE_FAMILY_ZMACHINE},
     {"z-machine", XXBYTE_FAMILY_ZMACHINE},
@@ -272,6 +283,15 @@ const xxbyte_family_ops *xxbyte_get_ops(xxbyte_family family)
 #endif
 #if XXBYTE_USE_XLM
         case XXBYTE_FAMILY_XLM: return &xxbyte_xlm_ops;
+#endif
+#if XXBYTE_USE_IFR
+        case XXBYTE_FAMILY_IFR: return &xxbyte_ifr_ops;
+#endif
+#if XXBYTE_USE_FCODE
+        case XXBYTE_FAMILY_FCODE: return &xxbyte_fcode_ops;
+#endif
+#if XXBYTE_USE_AML
+        case XXBYTE_FAMILY_AML: return &xxbyte_aml_ops;
 #endif
 #if XXBYTE_USE_ZMACHINE
         case XXBYTE_FAMILY_ZMACHINE: return &xxbyte_zmachine_ops;

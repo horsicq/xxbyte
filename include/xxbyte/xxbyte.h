@@ -114,6 +114,15 @@
 #if XXBYTE_USE_XLM
 #include "xxbyte_xlm.h"
 #endif
+#if XXBYTE_USE_IFR
+#include "xxbyte_ifr.h"
+#endif
+#if XXBYTE_USE_FCODE
+#include "xxbyte_fcode.h"
+#endif
+#if XXBYTE_USE_AML
+#include "xxbyte_aml.h"
+#endif
 #if XXBYTE_USE_ZMACHINE
 #include "xxbyte_zmachine.h"
 #endif
